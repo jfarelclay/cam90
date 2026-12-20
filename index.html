@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#121214">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -20,32 +20,39 @@
     --bg:#121214; --deck:#1f1f24; --deck2:#18181c; --edge:#33333b; --ink:#ecebe6; --dim:#8f8e89;
     --red:#ff3b2f; --s1:#ff5a36; --s2:#ffb627; --s3:#2ec4b6; --blue:#1730a8;
     --ui:"Chakra Petch", system-ui, sans-serif; --px:"VT323", "Courier New", monospace;
+    --safeT: env(safe-area-inset-top); --safeB: env(safe-area-inset-bottom);
   }
   * { box-sizing:border-box; min-width:0; -webkit-tap-highlight-color:transparent; }
+  html { touch-action:manipulation; -webkit-text-size-adjust:100%; text-size-adjust:100%; }
   html, body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.45 var(--ui); }
-  body { padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); overflow-x:clip; }
+  body { overflow-x:clip; -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; }
+  body.locked { overflow:hidden; }
   button { font:inherit; color:inherit; }
   button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible { outline:2px solid var(--s2); outline-offset:2px; }
-  #app { max-width:720px; margin:0 auto; padding:10px 12px 28px; }
+  small { font-size:10px; letter-spacing:.5px; color:var(--dim); font-weight:600; }
+  svg.i { width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; flex:none; }
 
-  /* header */
-  header { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:4px 2px 12px; }
+  /* ===== camera screen ===== */
+  #cam { max-width:720px; margin:0 auto; min-height:100svh; display:flex; flex-direction:column;
+         padding: calc(var(--safeT) + 8px) calc(env(safe-area-inset-right) + 12px) calc(var(--safeB) + 14px) calc(env(safe-area-inset-left) + 12px); }
+  header { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:2px 2px 12px; }
   .logo { display:flex; align-items:center; gap:10px; }
-  .logo img { width:40px; height:40px; border-radius:10px; box-shadow:0 2px 8px rgba(0,0,0,.5); }
+  .logo img { width:38px; height:38px; border-radius:10px; box-shadow:0 2px 8px rgba(0,0,0,.5); }
   .word { display:flex; flex-direction:column; line-height:1; }
-  .word b { font-weight:700; font-style:italic; font-size:24px; letter-spacing:.5px; }
+  .word b { font-weight:700; font-style:italic; font-size:23px; letter-spacing:.5px; }
   .stripes { display:flex; gap:3px; margin-top:5px; }
-  .stripes i { display:block; height:4px; width:22px; transform:skewX(-25deg); }
+  .stripes i { display:block; height:4px; width:21px; transform:skewX(-25deg); }
   .stripes i:nth-child(1){ background:var(--s1);} .stripes i:nth-child(2){ background:var(--s2);} .stripes i:nth-child(3){ background:var(--s3);}
   #chip { font:22px/1 var(--px); padding:5px 10px 4px; border-radius:6px; background:#000; border:1px solid var(--edge); color:var(--dim); letter-spacing:1px; }
   #chip.live { color:#9be89b; } #chip.rec { color:#fff; border-color:var(--red); }
   #chip.rec::before { content:"● "; color:var(--red); }
 
-  /* viewfinder */
   #vf { position:relative; aspect-ratio:4/3; border-radius:18px; padding:8px; background:linear-gradient(#2a2a30,#111114);
         box-shadow: inset 0 1px 0 rgba(255,255,255,.08), 0 12px 30px rgba(0,0,0,.55); }
-  #screen { position:relative; width:100%; height:100%; border-radius:11px; overflow:hidden; background:#000; }
+  #screen { position:relative; width:100%; height:100%; border-radius:11px; overflow:hidden; background:#000; touch-action:none; }
   #out { width:100%; height:100%; display:block; }
+  #flash { position:absolute; inset:0; background:#fff; opacity:0; pointer-events:none; transition:opacity .35s ease-out; }
+  #flash.on { opacity:.85; transition:none; }
   #power { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px;
            background:var(--blue); color:#fff; font-family:var(--px); text-align:center; padding:18px; cursor:pointer; border:0; width:100%; }
   #power[hidden] { display:none; }
@@ -56,85 +63,119 @@
   #power.err .note { max-width:38ch; }
   @keyframes blink { 50% { opacity:0; } }
 
-  /* control deck */
-  #deck { margin-top:14px; padding:14px; border-radius:18px; background:linear-gradient(var(--deck),var(--deck2));
+  #deck { padding:14px; border-radius:18px; background:linear-gradient(var(--deck),var(--deck2));
           border:1px solid #2a2a31; box-shadow: inset 0 1px 0 rgba(255,255,255,.05);
-          display:grid; grid-template-columns: 1fr auto 1fr; align-items:center; gap:12px;
-          user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; }
+          display:grid; grid-template-columns: 1fr auto 1fr; align-items:center; gap:12px; }
+  .spacer { flex:1 1 14px; min-height:14px; }
   .rocker { justify-self:start; display:flex; border-radius:14px; overflow:hidden; border:1px solid var(--edge); background:#26262c; }
-  .rocker button { width:58px; height:56px; border:0; background:none; cursor:pointer; touch-action:none; display:flex; flex-direction:column; align-items:center; justify-content:center; }
+  .rocker button { width:56px; height:56px; border:0; background:none; cursor:pointer; touch-action:none; display:flex; flex-direction:column; align-items:center; justify-content:center; }
   .rocker button + button { border-left:1px solid var(--edge); }
   .rocker b { font-size:20px; line-height:1; }
-  small { font-size:10px; letter-spacing:.5px; color:var(--dim); font-weight:600; }
   .rocker button:active, .key:active { background:#34343c; }
-  #recWrap { display:flex; flex-direction:column; align-items:center; gap:6px; }
-  #recBtn { width:84px; height:84px; border-radius:50%; cursor:pointer; padding:0; display:grid; place-items:center;
-            background:radial-gradient(circle at 50% 35%, #5a5a63, #26262b 70%); border:3px solid #0c0c0e; box-shadow:0 4px 14px rgba(0,0,0,.6); }
-  #recBtn span { width:54px; height:54px; border-radius:50%; background:radial-gradient(circle at 40% 35%, #ff7a6e, var(--red) 55%, #b0150c);
-                 box-shadow: inset 0 -3px 6px rgba(0,0,0,.35); transition: all .18s; }
-  #recBtn.rec span { width:34px; height:34px; border-radius:8px; }
-  #recBtn.rec { animation: pulse 1.4s ease-in-out infinite; }
-  @keyframes pulse { 50% { box-shadow:0 0 0 6px rgba(255,59,47,.25), 0 4px 14px rgba(0,0,0,.6); } }
-  .keys { justify-self:end; display:flex; gap:8px; }
-  .key { width:56px; height:56px; border-radius:14px; border:1px solid var(--edge); background:#26262c; cursor:pointer;
-         display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px; padding:0; }
-  .key svg { width:22px; height:22px; fill:none; stroke:var(--ink); stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
-  .key.on { background:#34343c; border-color:#55555f; }
-  .sub { grid-column:1 / -1; display:flex; gap:8px; padding-top:12px; border-top:1px solid #2c2c33; }
-  .key.wide { flex:1; width:auto; height:46px; flex-direction:row; gap:8px; font-weight:600; font-size:15px; }
-  .key.wide svg { width:20px; height:20px; }
 
-  /* menu sheet */
-  #sheet { margin-top:12px; padding:6px 16px; border-radius:16px; background:var(--deck); border:1px solid #2a2a31; }
-  #sheet[hidden] { display:none; }
+  .center { display:flex; flex-direction:column; align-items:center; gap:10px; }
+  #shutter { width:84px; height:84px; border-radius:50%; cursor:pointer; padding:0; display:grid; place-items:center;
+             background:radial-gradient(circle at 50% 35%, #5a5a63, #26262b 70%); border:3px solid #0c0c0e; box-shadow:0 4px 14px rgba(0,0,0,.6); }
+  #shutter span { width:54px; height:54px; border-radius:50%; background:radial-gradient(circle at 40% 35%, #ff7a6e, var(--red) 55%, #b0150c);
+                  box-shadow: inset 0 -3px 6px rgba(0,0,0,.35); transition: all .18s; }
+  #shutter.photo span { background:radial-gradient(circle at 40% 35%, #ffffff, #dcdcd6 55%, #9c9c96); }
+  #shutter.rec span { width:34px; height:34px; border-radius:8px; }
+  #shutter.rec { animation: pulse 1.4s ease-in-out infinite; }
+  #shutter:active span { transform:scale(.92); }
+  @keyframes pulse { 50% { box-shadow:0 0 0 6px rgba(255,59,47,.25), 0 4px 14px rgba(0,0,0,.6); } }
+  .mode { display:flex; padding:3px; border-radius:999px; background:#0e0e11; border:1px solid var(--edge); }
+  .mode button { border:0; background:none; cursor:pointer; padding:6px 12px; border-radius:999px; font-weight:700; font-size:12px; letter-spacing:1px; color:var(--dim); min-height:32px; }
+  .mode button[aria-pressed=true] { background:#34343c; color:var(--ink); }
+  .mode button[aria-pressed=true]#mVideo { color:#ff8a80; }
+  .mode button:disabled { opacity:.35; }
+
+  #tapesBtn { justify-self:end; position:relative; width:60px; height:60px; border-radius:14px; border:2px solid #4a4a53; background:#26262c; padding:0; cursor:pointer; overflow:visible; }
+  #tapesBtn .th { position:absolute; inset:0; border-radius:12px; overflow:hidden; display:grid; place-items:center; color:var(--dim); }
+  #tapesBtn img { width:100%; height:100%; object-fit:cover; display:block; }
+  #tapesBtn .n { position:absolute; top:-8px; right:-8px; min-width:22px; height:22px; padding:0 6px; border-radius:11px; background:var(--s2); color:#111;
+                 font-size:12px; font-weight:700; display:grid; place-items:center; }
+  #tapesBtn .n:empty { display:none; }
+  #tapesBtn + small, .lbl { display:block; text-align:center; margin-top:4px; }
+  .tcol { justify-self:end; display:flex; flex-direction:column; align-items:center; }
+
+  .sub { grid-column:1 / -1; display:flex; gap:8px; padding-top:12px; border-top:1px solid #2c2c33; }
+  .key { height:46px; flex:1; border-radius:14px; border:1px solid var(--edge); background:#26262c; cursor:pointer;
+         display:flex; align-items:center; justify-content:center; gap:8px; padding:0 10px; font-weight:600; font-size:15px; }
+  .key.on { background:#34343c; border-color:#55555f; }
+
+  /* ===== menu bottom sheet ===== */
+  .backdrop { position:fixed; inset:0; background:rgba(0,0,0,.55); z-index:20; opacity:0; pointer-events:none; transition:opacity .2s; }
+  .backdrop.open { opacity:1; pointer-events:auto; }
+  #sheet { position:fixed; left:0; right:0; bottom:0; z-index:21; margin:0 auto; max-width:560px; max-height:85svh; overflow:auto;
+           background:var(--deck); border:1px solid #2f2f37; border-bottom:0; border-radius:20px 20px 0 0;
+           padding:8px 18px calc(var(--safeB) + 16px); transform:translateY(105%); transition:transform .25s ease; }
+  #sheet.open { transform:none; }
+  .grab { width:40px; height:5px; border-radius:3px; background:#45454d; margin:4px auto 6px; }
+  .sheetHead { display:flex; align-items:center; justify-content:space-between; padding:4px 0 6px; }
+  .sheetHead h2 { margin:0; font-size:20px; font-style:italic; }
+  .done { border:0; background:var(--s2); color:#111; font-weight:700; border-radius:10px; padding:8px 16px; cursor:pointer; min-height:40px; }
   .row { display:flex; align-items:center; justify-content:space-between; gap:14px; padding:12px 0; }
   .row + .row { border-top:1px solid #2c2c33; }
   .row label { font-weight:600; }
   .row label small { display:block; font-weight:500; letter-spacing:0; font-size:13px; }
   input[type=range] { width:46%; accent-color:var(--s2); height:28px; }
-  select { font:600 15px var(--ui); color:var(--ink); background:#2a2a31; border:1px solid var(--edge); border-radius:10px; padding:8px 10px; min-height:40px; }
+  select { font:600 16px var(--ui); color:var(--ink); background:#2a2a31; border:1px solid var(--edge); border-radius:10px; padding:8px 10px; min-height:42px; }
   .sw { appearance:none; -webkit-appearance:none; width:50px; height:30px; border-radius:15px; background:#3a3a42; position:relative; cursor:pointer; flex:none; transition:background .2s; margin:0; }
   .sw::after { content:""; position:absolute; top:3px; left:3px; width:24px; height:24px; border-radius:50%; background:#ddd; transition:transform .2s; }
   .sw:checked { background:var(--s3); } .sw:checked::after { transform:translateX(20px); background:#fff; }
 
-  /* tape shelf */
-  #shelf { margin-top:22px; }
-  .shelfHead { display:flex; align-items:baseline; justify-content:space-between; gap:10px; margin:0 4px 10px; }
-  .shelfHead h2 { margin:0; font-size:20px; font-style:italic; }
+  /* ===== tapes library ===== */
+  .view { position:fixed; inset:0; z-index:10; background:var(--bg); overflow-y:auto; overscroll-behavior:contain;
+          transform:translateX(100%); transition:transform .25s ease; visibility:hidden; }
+  .view.open { transform:none; visibility:visible; }
+  .bar { position:sticky; top:0; z-index:2; display:flex; align-items:center; gap:10px; background:rgba(18,18,20,.94); backdrop-filter:blur(8px);
+         padding: calc(var(--safeT) + 8px) 12px 10px; border-bottom:1px solid #24242a; }
+  .bar h2 { margin:0; font-size:22px; font-style:italic; flex:1; }
+  .back { display:flex; align-items:center; gap:4px; border:0; background:none; cursor:pointer; font-weight:600; color:var(--s2); min-height:44px; padding:0 8px 0 2px; }
   #usage { color:var(--dim); font-size:13px; }
-  #empty { color:var(--dim); font-size:15px; margin:0 4px; padding:18px; border:1px dashed #34343b; border-radius:14px; text-align:center; }
-  #list { display:grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 155px), 1fr)); gap:10px; }
-  .tape { border-radius:14px; overflow:hidden; background:var(--deck); border:1px solid #2a2a31; display:flex; flex-direction:column; }
-  .media { position:relative; aspect-ratio:4/3; background:#000; }
-  .media video, .media img { width:100%; height:100%; display:block; object-fit:cover; }
-  .label { padding:9px 10px 0; display:flex; flex-direction:column; gap:1px; }
-  .label b { font-style:italic; font-size:16px; }
-  .label span { color:var(--dim); font-size:13px; }
-  .warn { color:var(--s2); font-size:13px; padding:4px 10px 0; }
-  .acts { display:grid; grid-template-columns: repeat(auto-fit, minmax(0,1fr)); gap:6px; padding:9px 10px 10px; margin-top:auto; }
-  .acts a, .acts button { min-height:40px; padding:0 4px; font-size:13px !important; display:flex; align-items:center; justify-content:center; border-radius:10px; border:1px solid var(--edge);
-                          background:#26262c; color:var(--ink); text-decoration:none; font-weight:600; font-size:14px; cursor:pointer; }
-  .acts .del { color:#ff8a80; }
-  footer { margin-top:22px; text-align:center; color:#5d5c58; font-size:12px; }
+  .filters { display:flex; gap:8px; padding:12px 12px 4px; max-width:900px; margin:0 auto; }
+  .filters button { border:1px solid var(--edge); background:#1e1e23; color:var(--dim); border-radius:999px; padding:6px 14px; font-weight:600; font-size:14px; cursor:pointer; min-height:36px; }
+  .filters button[aria-pressed=true] { background:var(--ink); color:#111; border-color:var(--ink); }
+  #grid { display:grid; grid-template-columns: repeat(auto-fill, minmax(min(31%, 150px), 1fr)); gap:4px; padding:8px 12px calc(var(--safeB) + 20px); max-width:900px; margin:0 auto; }
+  .tile { position:relative; aspect-ratio:4/3; border:0; padding:0; border-radius:6px; overflow:hidden; background:#24242a; cursor:pointer; color:var(--dim); display:grid; place-items:center; }
+  .tile img { width:100%; height:100%; object-fit:cover; display:block; }
+  .tile .badge { position:absolute; right:5px; bottom:4px; font:18px/1 var(--px); color:#fff; text-shadow:1px 1px 0 #000; }
+  .tile .kind { position:absolute; left:5px; bottom:5px; width:16px; height:16px; color:#fff; filter:drop-shadow(1px 1px 0 #000); }
+  .tile .kind svg { width:100%; height:100%; display:block; }
+  #emptyLib { color:var(--dim); text-align:center; padding:60px 24px; }
+
+  /* ===== player ===== */
+  #player { position:fixed; inset:0; z-index:30; background:#000; display:none; flex-direction:column; }
+  #player.open { display:flex; }
+  #player .pbar { display:flex; align-items:center; gap:10px; padding: calc(var(--safeT) + 8px) 12px 8px; }
+  #player .pbar div { flex:1; }
+  #player .pbar b { display:block; font-style:italic; font-size:17px; }
+  #player .pbar span { color:var(--dim); font-size:13px; }
+  .x { width:44px; height:44px; border-radius:50%; border:0; background:#222; color:#fff; cursor:pointer; display:grid; place-items:center; }
+  #stage { flex:1; display:grid; place-items:center; min-height:0; padding:0 8px; }
+  #stage video, #stage img { max-width:100%; max-height:100%; display:block; }
+  #pacts { display:flex; gap:8px; padding:12px 12px calc(var(--safeB) + 14px); max-width:560px; width:100%; margin:0 auto; }
+  #pacts a, #pacts button { flex:1; min-height:48px; display:flex; align-items:center; justify-content:center; gap:8px; border-radius:12px; border:1px solid #333;
+                            background:#1c1c20; color:var(--ink); text-decoration:none; font-weight:600; font-size:15px; cursor:pointer; }
+  #pacts .del { color:#ff8a80; }
+  #pacts [hidden] { display:none; }
 
   /* phone held sideways: viewfinder left, controls right */
   @media (orientation:landscape) and (max-height:560px) {
-    #app { max-width:none; display:grid; grid-template-columns: auto minmax(0,1fr); gap:0 14px; align-items:start; padding-top:8px; }
-    header { display:none; }
-    #vf { height:calc(100svh - 18px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); width:auto; }
-    #deck { margin-top:0; grid-template-columns:1fr; justify-items:center; align-self:stretch; align-content:space-evenly; padding:10px; gap:10px; }
+    #cam { max-width:none; display:grid; grid-template-columns: auto minmax(0,1fr); gap:0 14px; align-items:stretch; min-height:100svh; }
+    header, .spacer { display:none; }
+    #vf { height:calc(100svh - 22px - var(--safeT) - var(--safeB)); width:auto; }
+    #deck { margin-top:0; grid-template-columns:1fr; justify-items:center; align-content:space-evenly; padding:10px; gap:8px; }
+    .rocker, .tcol { justify-self:center; }
     .sub { padding-top:0; border:0; }
-    .key.wide { flex:none; width:56px; height:56px; font-size:0; gap:0; }
-    .key.wide svg { width:22px; height:22px; }
-    #recBtn { width:76px; height:76px; }
-    .rocker, .keys { justify-self:center; }
-    #sheet, #shelf, footer { grid-column:1 / -1; }
+    .key { flex:none; width:56px; font-size:0; gap:0; }
+    #shutter { width:74px; height:74px; }
   }
-  @media (prefers-reduced-motion: reduce) { #power .cta, #recBtn.rec { animation:none; } }
+  @media (prefers-reduced-motion: reduce) { #power .cta, #shutter.rec { animation:none; } .view, #sheet { transition:none; } }
 </style>
 </head>
 <body>
-<div id="app">
+<main id="cam">
   <header>
     <div class="logo">
       <img src="icon.svg" alt="">
@@ -143,9 +184,11 @@
     <div id="chip">OFF</div>
   </header>
 
+  <div class="spacer"></div>
   <section id="vf">
     <div id="screen">
       <canvas id="out" width="640" height="480"></canvas>
+      <div id="flash"></div>
       <button id="power">
         <span class="big">CAM-90</span>
         <span class="cta">▶ TAP TO POWER ON</span>
@@ -154,48 +197,81 @@
     </div>
   </section>
 
+  <div class="spacer"></div>
+
   <section id="deck">
     <div class="rocker" role="group" aria-label="Zoom">
       <button id="zoomW" aria-label="Zoom out"><b>W</b><small>WIDE</small></button>
       <button id="zoomT" aria-label="Zoom in"><b>T</b><small>TELE</small></button>
     </div>
-    <div id="recWrap">
-      <button id="recBtn" aria-label="Start or stop recording"><span></span></button>
-      <small>START / STOP</small>
+    <div class="center">
+      <button id="shutter" aria-label="Record"><span></span></button>
+      <div class="mode" role="group" aria-label="Mode">
+        <button id="mVideo" aria-pressed="true">VIDEO</button>
+        <button id="mPhoto" aria-pressed="false">PHOTO</button>
+      </div>
     </div>
-    <div class="keys">
-      <button class="key" id="snapBtn" aria-label="Take photo">
-        <svg viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7l2-3h4l2 3"/><circle cx="12" cy="13.5" r="3.5"/></svg><small>PHOTO</small></button>
+    <div class="tcol">
+      <button id="tapesBtn" aria-label="Open tapes">
+        <span class="th" id="lastThumb"><svg class="i" viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="13" rx="2"/><circle cx="8" cy="12.5" r="2.2"/><circle cx="16" cy="12.5" r="2.2"/><path d="M8 10.3h8"/></svg></span>
+        <span class="n" id="count"></span>
+      </button>
+      <small class="lbl">TAPES</small>
     </div>
     <div class="sub">
-      <button class="key wide" id="flipBtn" aria-label="Flip camera">
-        <svg viewBox="0 0 24 24"><path d="M4 9a8 8 0 0 1 14-3l2 2"/><path d="M20 4v4h-4"/><path d="M20 15a8 8 0 0 1-14 3l-2-2"/><path d="M4 20v-4h4"/></svg>Flip camera</button>
-      <button class="key wide" id="setBtn" aria-label="Menu" aria-expanded="false">
-        <svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>Menu</button>
+      <button class="key" id="flipBtn" aria-label="Flip camera">
+        <svg class="i" viewBox="0 0 24 24"><path d="M4 9a8 8 0 0 1 14-3l2 2"/><path d="M20 4v4h-4"/><path d="M20 15a8 8 0 0 1-14 3l-2-2"/><path d="M4 20v-4h4"/></svg>Flip camera</button>
+      <button class="key" id="setBtn" aria-label="Menu">
+        <svg class="i" viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>Menu</button>
     </div>
   </section>
+</main>
 
-  <section id="sheet" hidden>
-    <div class="row"><label for="amt">Tape wear<small>How worn-out the tape looks</small></label><input type="range" id="amt" min="0" max="1" step="0.01"></div>
-    <div class="row"><label for="hiss">Hiss &amp; hum<small>Background tape noise in the sound</small></label><input type="range" id="hiss" min="0" max="1" step="0.01"></div>
-    <div class="row"><label for="stamp">Date stamp<small>Burned into the corner of the video</small></label><input type="checkbox" class="sw" id="stamp"></div>
-    <div class="row"><label for="year">Stamp year</label>
-      <select id="year">
-        <option value="">This year</option>
-        <option>1990</option><option>1991</option><option>1992</option><option>1993</option><option>1994</option>
-        <option>1995</option><option>1996</option><option>1997</option><option>1998</option><option>1999</option>
-      </select></div>
-    <div class="row"><label for="osd">Screen display<small>REC light, tape counter and battery</small></label><input type="checkbox" class="sw" id="osd"></div>
-  </section>
+<!-- menu -->
+<div class="backdrop" id="backdrop"></div>
+<section id="sheet" aria-label="Menu">
+  <div class="grab"></div>
+  <div class="sheetHead"><h2>Menu</h2><button class="done" id="doneBtn">Done</button></div>
+  <div class="row"><label for="amt">Tape wear<small>How worn-out the tape looks</small></label><input type="range" id="amt" min="0" max="1" step="0.01"></div>
+  <div class="row"><label for="hiss">Hiss &amp; hum<small>Background tape noise in the sound</small></label><input type="range" id="hiss" min="0" max="1" step="0.01"></div>
+  <div class="row"><label for="stamp">Date stamp<small>Burned into the corner of the picture</small></label><input type="checkbox" class="sw" id="stamp"></div>
+  <div class="row"><label for="year">Stamp year</label>
+    <select id="year">
+      <option value="">This year</option>
+      <option>1990</option><option>1991</option><option>1992</option><option>1993</option><option>1994</option>
+      <option>1995</option><option>1996</option><option>1997</option><option>1998</option><option>1999</option>
+    </select></div>
+  <div class="row"><label for="osd">Screen display<small>REC light, tape counter and battery</small></label><input type="checkbox" class="sw" id="osd"></div>
+</section>
 
-  <section id="shelf">
-    <div class="shelfHead"><h2>Tapes</h2><span id="usage"></span></div>
-    <p id="empty">No tapes yet. Clips stay here on this device until you delete them.<br>Use Save or Share to copy one to your Photos or files.</p>
-    <div id="list"></div>
-  </section>
+<!-- tapes library -->
+<section class="view" id="tapes" aria-label="Tapes">
+  <div class="bar">
+    <button class="back" id="backBtn"><svg class="i" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>Camera</button>
+    <h2>Tapes</h2><span id="usage"></span>
+  </div>
+  <div class="filters" role="group" aria-label="Show">
+    <button data-f="all" aria-pressed="true">All</button>
+    <button data-f="video" aria-pressed="false">Videos</button>
+    <button data-f="photo" aria-pressed="false">Photos</button>
+  </div>
+  <div id="grid"></div>
+  <p id="emptyLib">Nothing here yet.<br>Everything you shoot stays on this device until you delete it.</p>
+</section>
 
-  <footer>CAM-90 · nothing leaves your device</footer>
-</div>
+<!-- player -->
+<section id="player" aria-label="Viewer">
+  <div class="pbar">
+    <button class="x" id="closeP" aria-label="Close"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    <div><b id="pTitle"></b><span id="pWhen"></span></div>
+  </div>
+  <div id="stage"></div>
+  <div id="pacts">
+    <a id="pSave" href="#">Save</a>
+    <button id="pShare" hidden>Share</button>
+    <button id="pDel" class="del">Delete</button>
+  </div>
+</section>
 
 <script>
 {
@@ -204,8 +280,14 @@
   const pad = (n, w = 2) => String(n).padStart(w, '0');
   const isIOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 
+  // ---------- keep the interface itself from zooming ----------
+  ['gesturestart', 'gesturechange', 'gestureend'].forEach(ev => document.addEventListener(ev, e => e.preventDefault(), { passive: false }));
+  document.addEventListener('touchmove', e => { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
+  addEventListener('wheel', e => { if (e.ctrlKey) e.preventDefault(); }, { passive: false });
+  addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && ['+', '-', '=', '0'].includes(e.key)) e.preventDefault(); });
+
   // ---------- settings ----------
-  const defaults = { amt: 0.6, hiss: 0.5, stamp: true, year: '', osd: true };
+  const defaults = { amt: 0.6, hiss: 0.5, stamp: true, year: '', osd: true, mode: 'video' };
   let cfg = defaults;
   try { cfg = Object.assign({}, defaults, JSON.parse(localStorage.getItem('cam90') || '{}')); } catch {}
   const saveCfg = () => { try { localStorage.setItem('cam90', JSON.stringify(cfg)); } catch {} };
@@ -215,15 +297,18 @@
   $('stamp').onchange = e => { cfg.stamp = e.target.checked; saveCfg(); };
   $('year').onchange = e => { cfg.year = e.target.value; saveCfg(); };
   $('osd').onchange = e => { cfg.osd = e.target.checked; saveCfg(); };
-  $('setBtn').onclick = () => {
-    const s = $('sheet'); s.hidden = !s.hidden;
-    $('setBtn').classList.toggle('on', !s.hidden); $('setBtn').setAttribute('aria-expanded', String(!s.hidden));
-  };
+
+  function menu(open) {
+    $('sheet').classList.toggle('open', open); $('backdrop').classList.toggle('open', open);
+    $('setBtn').classList.toggle('on', open);
+  }
+  $('setBtn').onclick = () => menu(!$('sheet').classList.contains('open'));
+  $('doneBtn').onclick = $('backdrop').onclick = () => menu(false);
 
   // ---------- canvases ----------
   const out = $('out'), octx = out.getContext('2d');
-  const glc = document.createElement('canvas'); glc.width = 480; glc.height = 360;   // low-res "tape" picture, upscaled softly
-  const ov = document.createElement('canvas'); ov.width = 320; ov.height = 240;      // OSD drawn small, upscaled with hard pixels
+  const glc = document.createElement('canvas'); glc.width = 480; glc.height = 360;
+  const ov = document.createElement('canvas'); ov.width = 320; ov.height = 240;
   const vctx = ov.getContext('2d');
   const video = document.createElement('video');
   video.playsInline = true; video.muted = true; video.setAttribute('playsinline', '');
@@ -289,13 +374,27 @@
 
   // ---------- state ----------
   const st = { stream: null, facing: 'environment', zoom: 1, zoomDir: 0, zoomShowUntil: 0, recording: false, recStart: 0,
-               counter: 0, glitchUntil: 0, tapeNo: 0, recorder: null, chunks: [], on: false, starting: false, mic: false };
+               counter: 0, glitchUntil: 0, tapeNo: 0, recorder: null, on: false, starting: false, mic: false, thumb: null };
 
   function setChip() {
     const c = $('chip');
     c.className = st.recording ? 'rec' : st.on ? 'live' : '';
-    c.textContent = st.recording ? 'REC' : st.on ? 'STBY' : 'OFF';
+    c.textContent = st.recording ? 'REC' : !st.on ? 'OFF' : cfg.mode === 'photo' ? 'PHOTO' : 'STBY';
   }
+
+  // ---------- video / photo mode ----------
+  function setMode(m) {
+    if (st.recording) return;
+    cfg.mode = m; saveCfg();
+    $('mVideo').setAttribute('aria-pressed', String(m === 'video'));
+    $('mPhoto').setAttribute('aria-pressed', String(m === 'photo'));
+    $('shutter').classList.toggle('photo', m === 'photo');
+    $('shutter').setAttribute('aria-label', m === 'photo' ? 'Take photo' : 'Start or stop recording');
+    setChip();
+  }
+  $('mVideo').onclick = () => setMode('video');
+  $('mPhoto').onclick = () => setMode('photo');
+  setMode(cfg.mode);
 
   // ---------- audio: band-limited, saturated, with hiss + hum ----------
   let actx, dest, inNode, hissGain, humGain, srcNode;
@@ -334,8 +433,7 @@
     try {
       s = await navigator.mediaDevices.getUserMedia({ video: vid, audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: true } });
     } catch (e) {
-      // mic refused or missing: carry on with camera only
-      s = await navigator.mediaDevices.getUserMedia({ video: vid, audio: false });
+      s = await navigator.mediaDevices.getUserMedia({ video: vid, audio: false });   // mic refused or missing: camera only
     }
     st.stream = s; st.mic = s.getAudioTracks().length > 0;
     video.srcObject = s; await video.play();
@@ -374,11 +472,8 @@
     } finally { st.starting = false; }
   }
   $('power').onclick = powerOn;
-
-  // If permission was granted on an earlier visit, switch on straight away.
   navigator.permissions?.query({ name: 'camera' }).then(p => { if (p.state === 'granted') powerOn(); }).catch(() => {});
 
-  // Phones stop the camera when the app goes to the background: finish the clip, then reconnect on return.
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) { if (st.recording) stopRec(); return; }
     if (st.on && (!st.stream || st.stream.getVideoTracks().every(t => t.readyState === 'ended'))) {
@@ -386,7 +481,6 @@
     }
   });
 
-  // any control used while off asks for the camera first
   const needsOn = fn => (...a) => st.on ? fn(...a) : powerOn();
 
   $('flipBtn').onclick = needsOn(async () => {
@@ -395,6 +489,7 @@
     try { await startCamera(); } catch (e) { st.facing = st.facing === 'environment' ? 'user' : 'environment'; startCamera().catch(() => {}); }
   });
 
+  // ---------- zoom: W/T rocker + pinch on the viewfinder ----------
   [['zoomW', -1], ['zoomT', 1]].forEach(([id, dir]) => {
     const b = $(id);
     b.addEventListener('pointerdown', e => {
@@ -405,12 +500,27 @@
     ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(ev => b.addEventListener(ev, () => { if (st.zoomDir === dir) st.zoomDir = 0; }));
     b.addEventListener('contextmenu', e => e.preventDefault());
   });
+  const pts = new Map(); let pinch = null;
+  const dist = () => { const [a, b] = [...pts.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
+  const scr = $('screen');
+  scr.addEventListener('pointerdown', e => { pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (pts.size === 2 && st.on) pinch = { d: dist(), z: st.zoom }; });
+  scr.addEventListener('pointermove', e => {
+    if (!pts.has(e.pointerId)) return;
+    pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pinch && pts.size === 2) { st.zoom = clamp(pinch.z * dist() / pinch.d, 1, 4); st.zoomShowUntil = performance.now() + 1500; }
+  });
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach(ev => scr.addEventListener(ev, e => { pts.delete(e.pointerId); if (pts.size < 2) pinch = null; }));
 
-  // ---------- recording ----------
+  // ---------- shutter: record or photo ----------
   const canvasStream = out.captureStream ? out.captureStream(30) : null;
   function pickMime() {
     const list = ['video/mp4;codecs=avc1,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'];
     return list.find(m => window.MediaRecorder?.isTypeSupported?.(m)) || '';
+  }
+  function grabThumb() {
+    const c = document.createElement('canvas'); c.width = 240; c.height = 180;
+    c.getContext('2d').drawImage(out, 0, 0, 240, 180);
+    return c.toDataURL('image/jpeg', 0.75);
   }
   function startRec() {
     if (!canvasStream || !window.MediaRecorder) { showPower('err', 'This browser can’t record video. Try the latest Safari or Chrome.'); return; }
@@ -420,20 +530,27 @@
     const rec = new MediaRecorder(new MediaStream(tracks), Object.assign({ videoBitsPerSecond: 3_000_000 }, mime ? { mimeType: mime } : {}));
     const chunks = [];
     rec.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
-    rec.onstop = () => addClip(new Blob(chunks, { type: rec.mimeType || mime || 'video/webm' }));
+    rec.onstop = () => addClip(new Blob(chunks, { type: rec.mimeType || mime || 'video/webm' }), false, st.thumb, rec._dur);
     rec.start(1000);
     st.recorder = rec; st.recording = true; st.recStart = performance.now(); st.glitchUntil = st.recStart + 350;
-    $('recBtn').classList.add('rec'); setChip();
+    st.thumb = null; setTimeout(() => { if (st.recording && st.recorder === rec) st.thumb = grabThumb(); }, 900);
+    $('shutter').classList.add('rec'); $('mPhoto').disabled = true; setChip();
   }
   function stopRec() {
-    st.counter += (performance.now() - st.recStart) / 1000;
+    const dur = (performance.now() - st.recStart) / 1000;
+    st.counter += dur;
     st.recording = false; st.glitchUntil = performance.now() + 350;
-    const rec = st.recorder;
-    setTimeout(() => rec && rec.state !== 'inactive' && rec.stop(), document.hidden ? 0 : 300);   // let the stop-glitch land in the clip
-    $('recBtn').classList.remove('rec'); setChip();
+    const rec = st.recorder; rec._dur = dur;
+    if (!st.thumb) st.thumb = grabThumb();
+    setTimeout(() => rec && rec.state !== 'inactive' && rec.stop(), document.hidden ? 0 : 300);
+    $('shutter').classList.remove('rec'); $('mPhoto').disabled = false; setChip();
   }
-  $('recBtn').onclick = needsOn(() => st.recording ? stopRec() : startRec());
-  $('snapBtn').onclick = needsOn(() => { st.glitchUntil = performance.now() + 120; out.toBlob(b => b && addClip(b, true), 'image/jpeg', 0.92); });
+  function takePhoto() {
+    const thumb = grabThumb();
+    out.toBlob(b => b && addClip(b, true, thumb), 'image/jpeg', 0.92);
+    const f = $('flash'); f.classList.add('on'); requestAnimationFrame(() => requestAnimationFrame(() => f.classList.remove('on')));
+  }
+  $('shutter').onclick = needsOn(() => cfg.mode === 'photo' ? takePhoto() : (st.recording ? stopRec() : startRec()));
 
   // ---------- on-device storage (IndexedDB) ----------
   const DB = (() => {
@@ -452,77 +569,121 @@
     };
     return { put: c => run('readwrite', s => s.put(c)), del: id => run('readwrite', s => s.delete(id)), all: () => run('readonly', s => s.getAll()) };
   })();
-  const sizes = new Map();
-  function updateUsage() {
-    const n = sizes.size, mb = [...sizes.values()].reduce((a, b) => a + b, 0) / 1048576;
-    $('usage').textContent = n ? `${n} item${n > 1 ? 's' : ''} · ${mb < 10 ? mb.toFixed(1) : Math.round(mb)} MB` : '';
-    $('empty').hidden = n > 0;
-  }
   try { Object.assign(st, JSON.parse(localStorage.getItem('cam90tape') || '{}')); } catch {}
   const saveTape = () => { try { localStorage.setItem('cam90tape', JSON.stringify({ tapeNo: st.tapeNo, counter: st.counter })); } catch {} };
 
-  function stamp(d = new Date()) { return `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}_${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`; }
-  async function addClip(blob, isPhoto = false) {
-    const ext = isPhoto ? 'jpg' : (blob.type.includes('mp4') ? 'mp4' : 'webm');
-    const no = isPhoto ? 0 : ++st.tapeNo;
-    const name = isPhoto ? `CAM90_PHOTO_${stamp()}.${ext}` : `CAM90_TAPE${pad(no, 3)}_${stamp()}.${ext}`;
-    saveTape();
-    const clip = { id: Date.now() + '-' + Math.random().toString(36).slice(2, 7), name, isPhoto, created: Date.now(), blob };
-    let stored = true;
-    try { await DB.put(clip); navigator.storage?.persist?.().catch(() => {}); } catch { stored = false; }
-    renderClip(clip, stored);
-  }
-
+  let clips = [];          // newest first
+  let filter = 'all';
+  const stamp = (d = new Date()) => `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}_${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`;
   const fmtDur = s => `${Math.floor(s / 60)}:${pad(Math.floor(s % 60))}`;
-  function renderClip(clip, stored = true) {
-    const { blob, name, isPhoto, id, created } = clip;
-    sizes.set(id, blob.size); updateUsage();
-    const url = URL.createObjectURL(blob);
-    const el = document.createElement('article'); el.className = 'tape';
+  const titleOf = c => c.isPhoto ? 'Photo' : `Tape ${(c.name.match(/TAPE(\d+)/) || [])[1] || ''}`;
+  const whenOf = c => new Date(c.created).toLocaleString(undefined, { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' });
 
-    const box = document.createElement('div'); box.className = 'media';
-    const media = document.createElement(isPhoto ? 'img' : 'video');
-    media.src = url; media.alt = '';
-    if (!isPhoto) {
-      media.controls = true; media.playsInline = true; media.preload = 'auto';
-      // show a frame from just into the clip rather than the (often black) first frame
-      media.addEventListener('loadedmetadata', () => {
-        if (isFinite(media.duration)) { when.textContent += ' · ' + fmtDur(media.duration); try { media.currentTime = Math.min(0.5, media.duration / 2); } catch {} }
-      }, { once: true });
-    }
-    box.append(media);
-
-    const label = document.createElement('div'); label.className = 'label';
-    const title = document.createElement('b'); const m = name.match(/TAPE(\d+)/);
-    title.textContent = isPhoto ? 'Photo' : `Tape ${m ? m[1] : ''}`;
-    const when = document.createElement('span');
-    when.textContent = new Date(created).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
-    label.append(title, when);
-    el.append(box, label);
-    if (!stored) { const w = document.createElement('div'); w.className = 'warn'; w.textContent = 'Not kept: storage is full. Save it now.'; el.append(w); }
-
-    const acts = document.createElement('div'); acts.className = 'acts';
-    const a = document.createElement('a'); a.href = url; a.download = name; a.textContent = 'Save';
-    acts.append(a);
-    const file = new File([blob], name, { type: blob.type });
-    if (navigator.canShare?.({ files: [file] })) {
-      const sb = document.createElement('button'); sb.textContent = 'Share';
-      sb.onclick = () => navigator.share({ files: [file] }).catch(() => {});
-      acts.append(sb);
-    }
-    const del = document.createElement('button'); del.textContent = 'Delete'; del.className = 'del';
-    del.onclick = async () => {
-      if (!confirm(`Delete ${title.textContent} from CAM-90? This can't be undone. Copies already saved to Photos or Files aren't affected.`)) return;
-      try { await DB.del(id); } catch {}
-      URL.revokeObjectURL(url); el.remove(); sizes.delete(id); updateUsage();
-    };
-    acts.append(del);
-    el.append(acts);
-    $('list').prepend(el);
+  async function addClip(blob, isPhoto, thumb, dur) {
+    const ext = isPhoto ? 'jpg' : (blob.type.includes('mp4') ? 'mp4' : 'webm');
+    const name = isPhoto ? `CAM90_PHOTO_${stamp()}.${ext}` : `CAM90_TAPE${pad(++st.tapeNo, 3)}_${stamp()}.${ext}`;
+    saveTape();
+    const clip = { id: Date.now() + '-' + Math.random().toString(36).slice(2, 7), name, isPhoto, created: Date.now(), blob, thumb: thumb || null, dur: dur || null };
+    try { await DB.put(clip); navigator.storage?.persist?.().catch(() => {}); clip.stored = true; } catch { clip.stored = false; }
+    clips.unshift(clip);
+    refresh();
+    if (!clip.stored) openPlayer(clip, 'Storage is full, so this one isn’t kept. Save it now.');
   }
 
-  DB.all().then(list => list.sort((a, b) => a.created - b.created).forEach(c => renderClip(c)))
-    .catch(() => { $('empty').textContent = 'This browser won’t let CAM-90 keep clips, so save each one right after you record it.'; });
+  // thumbnails for clips saved before thumbnails existed
+  function makeThumb(c) {
+    return new Promise(res => {
+      const url = URL.createObjectURL(c.blob), done = v => { URL.revokeObjectURL(url); res(v); };
+      const draw = el => { try { const k = document.createElement('canvas'); k.width = 240; k.height = 180; k.getContext('2d').drawImage(el, 0, 0, 240, 180); done(k.toDataURL('image/jpeg', 0.75)); } catch { done(null); } };
+      setTimeout(() => done(null), 5000);
+      if (c.isPhoto) { const i = new Image(); i.onload = () => draw(i); i.onerror = () => done(null); i.src = url; return; }
+      const v = document.createElement('video'); v.muted = true; v.playsInline = true; v.preload = 'auto';
+      v.onloadedmetadata = () => { if (isFinite(v.duration)) c.dur = c.dur || v.duration; v.currentTime = isFinite(v.duration) ? Math.min(0.5, v.duration / 2) : 0.5; };
+      v.onseeked = () => draw(v); v.onerror = () => done(null); v.src = url;
+    });
+  }
+
+  const ICON_TAPE = '<svg class="i" viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="13" rx="2"/><circle cx="8" cy="12.5" r="2.2"/><circle cx="16" cy="12.5" r="2.2"/><path d="M8 10.3h8"/></svg>';
+  const ICON_PLAY = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4l13 8-13 8z"/></svg>';
+  const ICON_PHOTO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><rect x="3" y="7" width="18" height="13" rx="2"/><circle cx="12" cy="13.5" r="3.5"/></svg>';
+
+  function refresh() {
+    // camera-screen button
+    const latest = clips[0];
+    $('count').textContent = clips.length ? String(clips.length) : '';
+    $('lastThumb').innerHTML = '';
+    if (latest && latest.thumb) { const i = new Image(); i.src = latest.thumb; i.alt = ''; $('lastThumb').append(i); }
+    else $('lastThumb').innerHTML = ICON_TAPE;
+    // library
+    const mb = clips.reduce((a, c) => a + c.blob.size, 0) / 1048576;
+    $('usage').textContent = clips.length ? `${clips.length} · ${mb < 10 ? mb.toFixed(1) : Math.round(mb)} MB` : '';
+    const shown = clips.filter(c => filter === 'all' || (filter === 'photo') === !!c.isPhoto);
+    $('emptyLib').hidden = shown.length > 0;
+    $('emptyLib').innerHTML = clips.length ? 'Nothing in this filter.' : 'Nothing here yet.<br>Everything you shoot stays on this device until you delete it.';
+    const grid = $('grid'); grid.innerHTML = '';
+    for (const c of shown) {
+      const t = document.createElement('button'); t.className = 'tile'; t.setAttribute('aria-label', `${titleOf(c)}, ${whenOf(c)}`);
+      if (c.thumb) { const i = new Image(); i.src = c.thumb; i.alt = ''; t.append(i); } else t.innerHTML = ICON_TAPE;
+      const k = document.createElement('span'); k.className = 'kind'; k.innerHTML = c.isPhoto ? ICON_PHOTO : ICON_PLAY; t.append(k);
+      if (!c.isPhoto && c.dur) { const b = document.createElement('span'); b.className = 'badge'; b.textContent = fmtDur(c.dur); t.append(b); }
+      t.onclick = () => openPlayer(c);
+      grid.append(t);
+    }
+  }
+
+  // ---------- tapes view (with phone back-button support) ----------
+  function showTapes(open) { $('tapes').classList.toggle('open', open); document.body.classList.toggle('locked', open); }
+  $('tapesBtn').onclick = () => { if (!$('tapes').classList.contains('open')) { history.pushState({ v: 'tapes' }, '', '#tapes'); showTapes(true); } };
+  $('backBtn').onclick = () => history.state?.v ? history.back() : (history.replaceState(null, '', location.pathname), showTapes(false), closePlayer());
+  addEventListener('popstate', () => {
+    const v = history.state?.v;
+    if (v !== 'player') closePlayer(true);
+    showTapes(v === 'tapes' || v === 'player');
+  });
+  document.querySelectorAll('.filters button').forEach(b => b.onclick = () => {
+    filter = b.dataset.f;
+    document.querySelectorAll('.filters button').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+    refresh();
+  });
+
+  // ---------- player ----------
+  let cur = null, curUrl = null;
+  function openPlayer(c, note) {
+    cur = c; curUrl = URL.createObjectURL(c.blob);
+    $('pTitle').textContent = titleOf(c);
+    $('pWhen').textContent = note || (whenOf(c) + (c.dur && !c.isPhoto ? ' · ' + fmtDur(c.dur) : ''));
+    const el = document.createElement(c.isPhoto ? 'img' : 'video');
+    el.src = curUrl; el.alt = '';
+    if (!c.isPhoto) { el.controls = true; el.playsInline = true; el.autoplay = true; }
+    $('stage').replaceChildren(el);
+    $('pSave').href = curUrl; $('pSave').download = c.name;
+    const file = new File([c.blob], c.name, { type: c.blob.type });
+    $('pShare').hidden = !navigator.canShare?.({ files: [file] });
+    $('pShare').onclick = () => navigator.share({ files: [file] }).catch(() => {});
+    $('player').classList.add('open'); document.body.classList.add('locked');
+    if (history.state?.v !== 'player') history.pushState({ v: 'player' }, '', '#tapes');
+  }
+  function closePlayer(fromHistory) {
+    if (!cur) return;
+    $('stage').replaceChildren(); if (curUrl) URL.revokeObjectURL(curUrl);
+    cur = curUrl = null; $('player').classList.remove('open');
+    if (!$('tapes').classList.contains('open')) document.body.classList.remove('locked');
+  }
+  $('closeP').onclick = () => history.state?.v === 'player' ? history.back() : closePlayer();
+  $('pDel').onclick = async () => {
+    const c = cur; if (!c) return;
+    if (!confirm(`Delete ${titleOf(c)}? This can't be undone. Copies already saved to Photos or Files aren't affected.`)) return;
+    try { await DB.del(c.id); } catch {}
+    clips = clips.filter(x => x !== c); refresh();
+    $('closeP').click();
+  };
+
+  DB.all().then(async list => {
+    clips = list.map(c => Object.assign(c, { stored: true })).sort((a, b) => b.created - a.created);
+    refresh();
+    for (const c of clips) if (!c.thumb) { c.thumb = await makeThumb(c); if (c.thumb) { DB.put(c).catch(() => {}); refresh(); } }
+  }).catch(() => { $('emptyLib').textContent = 'This browser won’t let CAM-90 keep clips, so save each one right after you shoot it.'; });
+  if (location.hash === '#tapes') { history.replaceState({ v: 'tapes' }, '', '#tapes'); showTapes(true); }
 
   // ---------- on-screen display ----------
   const MONTHS = ['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
@@ -539,11 +700,13 @@
         if (blink) { vctx.fillStyle = '#000'; vctx.beginPath(); vctx.arc(23, 23, 5.5, 0, 7); vctx.fill();
                      vctx.fillStyle = '#ff2a1a'; vctx.beginPath(); vctx.arc(22, 22, 5.5, 0, 7); vctx.fill(); }
         txt('REC', 32, 12);
-      } else txt('STBY', 14, 12);
-      const secs = Math.floor(st.counter + (st.recording ? (now - st.recStart) / 1000 : 0));
-      txt(`${Math.floor(secs / 3600)}:${pad(Math.floor(secs / 60) % 60)}:${pad(secs % 60)}`, 306, 12, undefined, 'right');
-      txt('SP', 306, 32, undefined, 'right');
-      if (!st.mic) txt('MIC OFF', 306, 52, '#ffcf5a', 'right');
+      } else txt(cfg.mode === 'photo' ? 'PHOTO' : 'STBY', 14, 12);
+      if (cfg.mode === 'video' || st.recording) {
+        const secs = Math.floor(st.counter + (st.recording ? (now - st.recStart) / 1000 : 0));
+        txt(`${Math.floor(secs / 3600)}:${pad(Math.floor(secs / 60) % 60)}:${pad(secs % 60)}`, 306, 12, undefined, 'right');
+        txt('SP', 306, 32, undefined, 'right');
+        if (!st.mic) txt('MIC OFF', 306, 52, '#ffcf5a', 'right');
+      }
       const bx = 15, by = 38;
       vctx.fillStyle = '#000'; vctx.fillRect(bx + 1, by + 1, 22, 11);
       vctx.fillStyle = '#f4f3ec'; vctx.fillRect(bx, by, 22, 11); vctx.fillRect(bx + 22, by + 3, 3, 5);
