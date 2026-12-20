@@ -113,6 +113,14 @@
   .grab { width:40px; height:5px; border-radius:3px; background:#45454d; margin:4px auto 6px; }
   .sheetHead { display:flex; align-items:center; justify-content:space-between; padding:4px 0 6px; }
   .sheetHead h2 { margin:0; font-size:20px; font-style:italic; }
+  .diag { border-top:1px solid #2c2c33; padding:12px 0 4px; }
+  .diag summary { font-weight:600; cursor:pointer; min-height:32px; }
+  .diag pre { font:12px/1.4 ui-monospace, Menlo, Consolas, monospace; color:var(--dim); white-space:pre-wrap; word-break:break-word;
+              background:#141417; border-radius:10px; padding:10px; max-height:220px; overflow:auto; user-select:text; -webkit-user-select:text; }
+  #toast { position:fixed; left:50%; bottom:calc(var(--safeB) + 24px); transform:translate(-50%, 20px); z-index:40; width:min(92vw, 460px);
+           background:#2b2b31; border:1px solid #45454e; color:var(--ink); border-radius:14px; padding:12px 16px; font-size:15px;
+           box-shadow:0 10px 30px rgba(0,0,0,.6); opacity:0; pointer-events:none; transition:opacity .2s, transform .2s; }
+  #toast.show { opacity:1; transform:translate(-50%, 0); pointer-events:auto; }
   .done { border:0; background:var(--s2); color:#111; font-weight:700; border-radius:10px; padding:8px 16px; cursor:pointer; min-height:40px; }
   .row { display:flex; align-items:center; justify-content:space-between; gap:14px; padding:12px 0; }
   .row + .row { border-top:1px solid #2c2c33; }
@@ -242,7 +250,20 @@
       <option>1995</option><option>1996</option><option>1997</option><option>1998</option><option>1999</option>
     </select></div>
   <div class="row"><label for="osd">Screen display<small>REC light, tape counter and battery</small></label><input type="checkbox" class="sw" id="osd"></div>
+  <div class="row"><label for="audioPath">Video sound<small>Switch to plain mic if videos don’t save</small></label>
+    <select id="audioPath">
+      <option value="fx">Tape effect</option>
+      <option value="raw">Plain mic</option>
+      <option value="none">No sound</option>
+    </select></div>
+  <details class="diag">
+    <summary>Recording log</summary>
+    <pre id="diag">Nothing yet.</pre>
+    <button class="done" id="copyDiag">Copy log</button>
+  </details>
 </section>
+
+<div id="toast" role="status" aria-live="polite"></div>
 
 <!-- tapes library -->
 <section class="view" id="tapes" aria-label="Tapes">
@@ -279,6 +300,25 @@
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
   const pad = (n, w = 2) => String(n).padStart(w, '0');
   const isIOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  // every browser on iPhone uses Safari's engine underneath
+  const isSafari = isIOS || /^((?!chrome|chromium|crios|fxios|android|edg).)*safari/i.test(navigator.userAgent);
+
+  // ---------- recording log + messages ----------
+  const logLines = [];
+  function dlog(m) {
+    logLines.push(new Date().toLocaleTimeString() + '  ' + m);
+    if (logLines.length > 80) logLines.shift();
+    $('diag').textContent = logLines.join('\n');
+  }
+  let toastT;
+  function toast(msg, ms = 5000) {
+    const t = $('toast'); t.textContent = msg; t.classList.add('show');
+    clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), ms);
+  }
+  $('toast').onclick = () => $('toast').classList.remove('show');
+  $('copyDiag').onclick = () => navigator.clipboard?.writeText(navigator.userAgent + '\n' + logLines.join('\n'))
+    .then(() => toast('Log copied.'), () => toast('Couldn’t copy. Press and hold the log text to select it.'));
+  dlog(`${isIOS ? 'iPhone/iPad' : 'other'} · ${isSafari ? 'Safari engine' : 'non-Safari'} · ${navigator.userAgent.match(/(Version|CriOS|Chrome|Firefox|FxiOS)\/[\d.]+/)?.[0] || ''} · iOS ${navigator.userAgent.match(/OS (\d+_\d+)/)?.[1]?.replace('_', '.') || '-'}`);
 
   // ---------- keep the interface itself from zooming ----------
   ['gesturestart', 'gesturechange', 'gestureend'].forEach(ev => document.addEventListener(ev, e => e.preventDefault(), { passive: false }));
@@ -287,7 +327,7 @@
   addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && ['+', '-', '=', '0'].includes(e.key)) e.preventDefault(); });
 
   // ---------- settings ----------
-  const defaults = { amt: 0.6, hiss: 0.5, stamp: true, year: '', osd: true, mode: 'video' };
+  const defaults = { amt: 0.6, hiss: 0.5, stamp: true, year: '', osd: true, mode: 'video', audioPath: 'fx' };
   let cfg = defaults;
   try { cfg = Object.assign({}, defaults, JSON.parse(localStorage.getItem('cam90') || '{}')); } catch {}
   const saveCfg = () => { try { localStorage.setItem('cam90', JSON.stringify(cfg)); } catch {} };
@@ -297,6 +337,8 @@
   $('stamp').onchange = e => { cfg.stamp = e.target.checked; saveCfg(); };
   $('year').onchange = e => { cfg.year = e.target.value; saveCfg(); };
   $('osd').onchange = e => { cfg.osd = e.target.checked; saveCfg(); };
+  $('audioPath').value = cfg.audioPath;
+  $('audioPath').onchange = e => { cfg.audioPath = e.target.value; saveCfg(); dlog('sound set to ' + cfg.audioPath); };
 
   function menu(open) {
     $('sheet').classList.toggle('open', open); $('backdrop').classList.toggle('open', open);
@@ -512,38 +554,79 @@
   ['pointerup', 'pointercancel', 'pointerleave'].forEach(ev => scr.addEventListener(ev, e => { pts.delete(e.pointerId); if (pts.size < 2) pinch = null; }));
 
   // ---------- shutter: record or photo ----------
-  const canvasStream = out.captureStream ? out.captureStream(30) : null;
-  function pickMime() {
-    const list = ['video/mp4;codecs=avc1,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'];
-    return list.find(m => window.MediaRecorder?.isTypeSupported?.(m)) || '';
-  }
+  const MIMES = ['video/mp4;codecs=avc1,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'];
   function grabThumb() {
     const c = document.createElement('canvas'); c.width = 240; c.height = 180;
     c.getContext('2d').drawImage(out, 0, 0, 240, 180);
     return c.toDataURL('image/jpeg', 0.75);
   }
-  function startRec() {
-    if (!canvasStream || !window.MediaRecorder) { showPower('err', 'This browser can’t record video. Try the latest Safari or Chrome.'); return; }
-    try { if (actx && actx.state !== 'running') actx.resume(); } catch {}
-    const tracks = [...canvasStream.getVideoTracks(), ...(dest ? dest.stream.getAudioTracks() : [])];
-    const mime = pickMime();
-    const rec = new MediaRecorder(new MediaStream(tracks), Object.assign({ videoBitsPerSecond: 3_000_000 }, mime ? { mimeType: mime } : {}));
-    const chunks = [];
-    rec.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
-    rec.onstop = () => addClip(new Blob(chunks, { type: rec.mimeType || mime || 'video/webm' }), false, st.thumb, rec._dur);
-    rec.start(1000);
-    st.recorder = rec; st.recording = true; st.recStart = performance.now(); st.glitchUntil = st.recStart + 350;
-    st.thumb = null; setTimeout(() => { if (st.recording && st.recorder === rec) st.thumb = grabThumb(); }, 900);
-    $('shutter').classList.add('rec'); $('mPhoto').disabled = true; setChip();
+  // Which sound goes into the video: tape effect (processed), plain mic, or none.
+  function audioTracks() {
+    const raw = st.stream ? st.stream.getAudioTracks().filter(t => t.readyState === 'live') : [];
+    if (cfg.audioPath === 'none') return [];
+    if (cfg.audioPath === 'raw') return raw;
+    if (dest && actx && actx.state === 'running') return dest.stream.getAudioTracks();
+    dlog('tape sound unavailable (audio ' + (actx ? actx.state : 'none') + '), using plain mic');
+    return raw;
+  }
+  async function startRec() {
+    if (!out.captureStream || !window.MediaRecorder) { toast('This browser can’t record video. Use the latest Safari or Chrome.'); return; }
+    if (st.busy) return;
+    st.busy = true;
+    try {
+      // iPhone only lets sound run if it's started from a tap, so make sure it's running now
+      if (actx && actx.state !== 'running') { try { await actx.resume(); } catch {} }
+      const cs = out.captureStream(30);                  // fresh video feed for every clip
+      const stream = new MediaStream([...cs.getVideoTracks(), ...audioTracks()]);
+      // Safari is most reliable with no options at all; other browsers get a format + bitrate
+      const opts = isSafari ? [null]
+        : [...MIMES.filter(m => MediaRecorder.isTypeSupported?.(m)).map(m => ({ mimeType: m, videoBitsPerSecond: 3_000_000 })), null];
+      let rec = null;
+      for (const o of opts) { try { rec = o ? new MediaRecorder(stream, o) : new MediaRecorder(stream); break; } catch (e) { dlog('recorder setup failed: ' + e.name); } }
+      if (!rec) { cs.getTracks().forEach(t => t.stop()); toast('Recording couldn’t start in this browser.'); return; }
+      const chunks = []; let finished = false;
+      rec.ondataavailable = e => { dlog('data ' + (e.data ? e.data.size : 0) + ' bytes'); if (e.data && e.data.size) chunks.push(e.data); };
+      rec.onerror = e => dlog('recorder error: ' + ((e.error && e.error.name) || e.name || 'unknown'));
+      rec._finish = () => {
+        if (finished) return; finished = true; rec._done = true;
+        cs.getTracks().forEach(t => t.stop());
+        const type = rec.mimeType || (chunks[0] && chunks[0].type) || (isSafari ? 'video/mp4' : 'video/webm');
+        const blob = new Blob(chunks, { type });
+        dlog(`clip finished: ${blob.size} bytes, ${type}, ${chunks.length} part(s)`);
+        if (blob.size > 0) addClip(blob, false, rec._thumb, rec._dur); else recFailed();
+      };
+      rec.onstop = () => { dlog('recorder stopped'); setTimeout(rec._finish, 60); };
+      if (isSafari) rec.start(); else rec.start(1000);
+      dlog(`recording: ${rec.mimeType || 'default format'}, sound=${cfg.audioPath}, audio ${actx ? actx.state : 'none'}, tracks ${stream.getTracks().map(t => t.kind).join('+')}`);
+      st.recorder = rec; st.recording = true; st.recStart = performance.now(); st.glitchUntil = st.recStart + 350;
+      setTimeout(() => { if (st.recording && st.recorder === rec) rec._thumb = grabThumb(); }, 900);
+      $('shutter').classList.add('rec'); $('mPhoto').disabled = true; setChip();
+    } catch (e) {
+      dlog('start failed: ' + e.name + ' ' + e.message); toast('Recording couldn’t start: ' + (e.message || e.name));
+    } finally { st.busy = false; }
   }
   function stopRec() {
+    const rec = st.recorder; if (!rec || !st.recording) return;
     const dur = (performance.now() - st.recStart) / 1000;
     st.counter += dur;
     st.recording = false; st.glitchUntil = performance.now() + 350;
-    const rec = st.recorder; rec._dur = dur;
-    if (!st.thumb) st.thumb = grabThumb();
-    setTimeout(() => rec && rec.state !== 'inactive' && rec.stop(), document.hidden ? 0 : 300);
+    rec._dur = dur; if (!rec._thumb) rec._thumb = grabThumb();
+    setTimeout(() => {
+      try { if (rec.state !== 'inactive') rec.stop(); } catch (e) { dlog('stop failed: ' + e.name); }
+      // some iPhone versions never fire the "stopped" event: don't wait forever
+      setTimeout(() => { if (!rec._done) { dlog('no stop event after 4s, saving what arrived'); rec._finish(); } }, 4000);
+    }, document.hidden ? 0 : 300);
     $('shutter').classList.remove('rec'); $('mPhoto').disabled = false; setChip();
+  }
+  function recFailed() {
+    const next = { fx: 'raw', raw: 'none' }[cfg.audioPath];
+    if (next) {
+      cfg.audioPath = next; saveCfg(); $('audioPath').value = next;
+      dlog('switched sound to ' + next);
+      toast(next === 'raw'
+        ? 'That clip came back empty. Switched to plain microphone sound, which works on more phones. Try recording again.'
+        : 'That clip came back empty again. Switched to recording without sound. Try once more.', 9000);
+    } else toast('Video recording isn’t working in this browser. Open Menu › Recording log and send me what it says.', 9000);
   }
   function takePhoto() {
     const thumb = grabThumb();
