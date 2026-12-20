@@ -115,6 +115,8 @@
   .sheetHead h2 { margin:0; font-size:20px; font-style:italic; }
   .diag { border-top:1px solid #2c2c33; padding:12px 0 4px; }
   .diag summary { font-weight:600; cursor:pointer; min-height:32px; }
+  .help p { margin:8px 0; font-size:14px; color:#cfcdc6; line-height:1.45; }
+  .help b { color:var(--ink); }
   .diag pre { font:12px/1.4 ui-monospace, Menlo, Consolas, monospace; color:var(--dim); white-space:pre-wrap; word-break:break-word;
               background:#141417; border-radius:10px; padding:10px; max-height:220px; overflow:auto; user-select:text; -webkit-user-select:text; }
   #update { position:fixed; top:calc(var(--safeT) + 10px); left:50%; transform:translateX(-50%); z-index:35; width:max-content; max-width:92vw;
@@ -261,6 +263,12 @@
       <option value="raw">Plain mic</option>
       <option value="none">No sound</option>
     </select></div>
+  <details class="diag help">
+    <summary>Stop the camera &amp; mic prompts</summary>
+    <p><b>iPhone, in Safari:</b> open CAM-90, tap <b>aA</b> (or the page-settings icon) in the address bar › <b>Website Settings</b>, then set <b>Camera</b> and <b>Microphone</b> to <b>Allow</b>. Safari then stops asking.</p>
+    <p><b>iPhone, from the Home Screen icon:</b> iOS doesn’t let Home Screen web apps keep camera permission between launches, so it may still ask once each time you open it. Opening CAM-90 in Safari with the settings above avoids that.</p>
+    <p><b>Android (Chrome):</b> when asked, choose <b>Allow on every visit</b> or <b>While using the site</b>, not “Only this time”.</p>
+  </details>
   <details class="diag">
     <summary>Recording log</summary>
     <pre id="diag">Nothing yet.</pre>
@@ -304,7 +312,8 @@
 {
   const $ = id => document.getElementById(id);
   // tidy the address after an update reload (drop the ?v=…)
-  if (location.search) history.replaceState(history.state, '', location.pathname + location.hash);
+  // tidy the address after an update reload (drop the ?v=…). Never touch the #: on iPhone a # change drops camera permission.
+  if (location.search || location.hash) history.replaceState(null, '', location.pathname);
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
   const pad = (n, w = 2) => String(n).padStart(w, '0');
   const isIOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -490,24 +499,42 @@
   function updateHiss() { if (hissGain) { hissGain.gain.value = 0.018 * cfg.hiss; humGain.gain.value = 0.004 * cfg.hiss; } }
 
   // ---------- camera + permission ----------
+  const vidOpts = () => ({ facingMode: st.facing, width: { ideal: 1280 }, height: { ideal: 720 } });
+  const refused = e => e && (e.name === 'NotAllowedError' || e.name === 'SecurityError');
+
+  // Asks for camera + mic together, once, so there is a single permission prompt.
   async function startCamera() {
     if (st.stream) st.stream.getTracks().forEach(t => t.stop());
-    const vid = { facingMode: st.facing, width: { ideal: 1280 }, height: { ideal: 720 } };
+    const vid = vidOpts();
     let s;
     try {
       s = await navigator.mediaDevices.getUserMedia({ video: vid, audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: true } });
     } catch (e) {
+      if (refused(e)) throw e;                         // a "no" is final: don't pester with more prompts
       dlog('camera+mic with custom mic settings failed: ' + e.name);
       try { s = await navigator.mediaDevices.getUserMedia({ video: vid, audio: true }); }          // default mic settings
       catch (e2) {
+        if (refused(e2)) throw e2;
         dlog('camera+mic failed: ' + e2.name + ', trying camera only');
-        s = await navigator.mediaDevices.getUserMedia({ video: vid, audio: false });                // mic refused or missing
-        toast('Recording without sound: microphone access isn’t allowed for this site.', 7000);
+        s = await navigator.mediaDevices.getUserMedia({ video: vid, audio: false });                // no usable mic
+        toast('Recording without sound: no microphone could be used.', 7000);
       }
     }
+    await useStream(s);
+  }
+  async function useStream(s) {
     st.stream = s; st.mic = s.getAudioTracks().length > 0;
     video.srcObject = s; await video.play();
     setupAudio(s);
+  }
+  // Flip / reconnect: only swap the camera, keep the microphone already granted (no second mic prompt).
+  async function swapVideo() {
+    const keepAudio = st.stream ? st.stream.getAudioTracks().filter(t => t.readyState === 'live') : [];
+    if (!keepAudio.length) return startCamera();
+    st.stream.getVideoTracks().forEach(t => t.stop());
+    const v = await navigator.mediaDevices.getUserMedia({ video: vidOpts(), audio: false });
+    const s = new MediaStream([...v.getVideoTracks(), ...keepAudio]);
+    st.stream = s; video.srcObject = s; await video.play();     // mic chain keeps running untouched
   }
 
   function showPower(kind, msg) {
@@ -560,7 +587,7 @@
   function showUpdate() { $('update').hidden = !newVersion || st.recording; }
   $('update').onclick = () => {
     // the ?v= forces the browser past its cached copy of the old page
-    location.replace(location.pathname + '?v=' + encodeURIComponent(newVersion) + location.hash);
+    location.replace(location.pathname + '?v=' + encodeURIComponent(newVersion));
   };
   setTimeout(checkUpdate, 2500);
   setInterval(() => { if (!document.hidden) checkUpdate(); }, 10 * 60 * 1000);
@@ -569,7 +596,7 @@
     if (document.hidden) { if (st.recording) stopRec(); return; }
     checkUpdate();
     if (st.on && (!st.stream || st.stream.getVideoTracks().every(t => t.readyState === 'ended'))) {
-      startCamera().catch(e => { st.on = false; setChip(); showPower('err', explain(e)); });
+      swapVideo().catch(e => { st.on = false; setChip(); showPower('err', explain(e)); });
     }
   });
 
@@ -578,7 +605,7 @@
   $('flipBtn').onclick = needsOn(async () => {
     st.facing = st.facing === 'environment' ? 'user' : 'environment';
     st.glitchUntil = performance.now() + 400;
-    try { await startCamera(); } catch (e) { st.facing = st.facing === 'environment' ? 'user' : 'environment'; startCamera().catch(() => {}); }
+    try { await swapVideo(); } catch (e) { dlog('flip failed: ' + e.name); st.facing = st.facing === 'environment' ? 'user' : 'environment'; swapVideo().catch(() => {}); }
   });
 
   // ---------- zoom: W/T rocker + pinch on the viewfinder ----------
@@ -773,8 +800,8 @@
 
   // ---------- tapes view (with phone back-button support) ----------
   function showTapes(open) { $('tapes').classList.toggle('open', open); document.body.classList.toggle('locked', open); }
-  $('tapesBtn').onclick = () => { if (!$('tapes').classList.contains('open')) { history.pushState({ v: 'tapes' }, '', '#tapes'); showTapes(true); } };
-  $('backBtn').onclick = () => history.state?.v ? history.back() : (history.replaceState(null, '', location.pathname), showTapes(false), closePlayer());
+  $('tapesBtn').onclick = () => { if (!$('tapes').classList.contains('open')) { history.pushState({ v: 'tapes' }, ''); showTapes(true); } };
+  $('backBtn').onclick = () => history.state?.v ? history.back() : (showTapes(false), closePlayer());
   addEventListener('popstate', () => {
     const v = history.state?.v;
     if (v !== 'player') closePlayer(true);
@@ -801,7 +828,7 @@
     $('pShare').hidden = !navigator.canShare?.({ files: [file] });
     $('pShare').onclick = () => navigator.share({ files: [file] }).catch(() => {});
     $('player').classList.add('open'); document.body.classList.add('locked');
-    if (history.state?.v !== 'player') history.pushState({ v: 'player' }, '', '#tapes');
+    if (history.state?.v !== 'player') history.pushState({ v: 'player' }, '');
   }
   function closePlayer(fromHistory) {
     if (!cur) return;
@@ -823,7 +850,6 @@
     refresh();
     for (const c of clips) if (!c.thumb) { c.thumb = await makeThumb(c); if (c.thumb) { DB.put(c).catch(() => {}); refresh(); } }
   }).catch(() => { $('emptyLib').textContent = 'This browser won’t let CAM-90 keep clips, so save each one right after you shoot it.'; });
-  if (location.hash === '#tapes') { history.replaceState({ v: 'tapes' }, '', '#tapes'); showTapes(true); }
 
   // ---------- on-screen display ----------
   const MONTHS = ['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
