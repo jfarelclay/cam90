@@ -1,0 +1,43 @@
+# Publishes CAM-90 to GitHub Pages on every push to main.
+# Also adds a "Run workflow" button (Actions tab) to republish by hand.
+# Each publish stamps a fresh version into index.html and version.json,
+# which is how the app knows to show its "New version available" banner.
+name: Publish
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build site with version stamp
+        run: |
+          V="$(date -u +%Y%m%d-%H%M%S)-${GITHUB_SHA::7}"
+          mkdir _site
+          cp index.html icon.svg manifest.webmanifest *.png _site/
+          sed -i "s/__BUILD__/$V/" _site/index.html
+          grep -q "$V" _site/index.html
+          printf '{"version":"%s"}\n' "$V" > _site/version.json
+          echo "Published version $V"
+
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+      - id: deploy
+        uses: actions/deploy-pages@v4
