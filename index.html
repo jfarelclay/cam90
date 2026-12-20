@@ -339,6 +339,8 @@
   let cfg = defaults;
   try { cfg = Object.assign({}, defaults, JSON.parse(localStorage.getItem('cam90') || '{}')); } catch {}
   const saveCfg = () => { try { localStorage.setItem('cam90', JSON.stringify(cfg)); } catch {} };
+  // an earlier version could switch sound off by itself after failed clips: undo that once
+  if (!cfg.soundFix1) { if (cfg.audioPath === 'none') cfg.audioPath = 'raw'; cfg.soundFix1 = true; saveCfg(); }
   $('amt').value = cfg.amt; $('hiss').value = cfg.hiss; $('stamp').checked = cfg.stamp; $('year').value = cfg.year; $('osd').checked = cfg.osd;
   $('amt').oninput = e => { cfg.amt = +e.target.value; saveCfg(); };
   $('hiss').oninput = e => { cfg.hiss = +e.target.value; saveCfg(); updateHiss(); };
@@ -447,7 +449,17 @@
   setMode(cfg.mode);
 
   // ---------- audio: band-limited, saturated, with hiss + hum ----------
-  let actx, dest, inNode, hissGain, humGain, srcNode;
+  let actx, dest, inNode, hissGain, humGain, srcNode, meter, meterBuf;
+  // mic level 0..1, smoothed for the on-screen meter
+  function micLevel() {
+    if (!meter || !srcNode || actx.state !== 'running') return 0;
+    meterBuf ||= new Float32Array(meter.fftSize);
+    meter.getFloatTimeDomainData(meterBuf);
+    let p = 0; for (let i = 0; i < meterBuf.length; i++) p = Math.max(p, Math.abs(meterBuf[i]));
+    return p;
+  }
+  // iPhone keeps sound paused until a tap, and pauses it again after interruptions: wake it on every tap
+  addEventListener('pointerdown', () => { if (actx && actx.state !== 'running') actx.resume().catch(() => {}); }, true);
   function setupAudio(stream) {
     if (!actx) {
       actx = new (window.AudioContext || window.webkitAudioContext)();
@@ -459,7 +471,9 @@
       shaper.curve = curve;
       const g = actx.createGain(); g.gain.value = 1.1;
       hp.connect(lp); lp.connect(shaper); shaper.connect(g); g.connect(dest);
-      inNode = hp;
+      // level meter taps the raw mic before any effect
+      meter = actx.createAnalyser(); meter.fftSize = 512; meter.connect(hp);
+      inNode = meter;
       const buf = actx.createBuffer(1, actx.sampleRate * 2, actx.sampleRate), d = buf.getChannelData(0);
       for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
       const noise = actx.createBufferSource(); noise.buffer = buf; noise.loop = true;
@@ -483,7 +497,13 @@
     try {
       s = await navigator.mediaDevices.getUserMedia({ video: vid, audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: true } });
     } catch (e) {
-      s = await navigator.mediaDevices.getUserMedia({ video: vid, audio: false });   // mic refused or missing: camera only
+      dlog('camera+mic with custom mic settings failed: ' + e.name);
+      try { s = await navigator.mediaDevices.getUserMedia({ video: vid, audio: true }); }          // default mic settings
+      catch (e2) {
+        dlog('camera+mic failed: ' + e2.name + ', trying camera only');
+        s = await navigator.mediaDevices.getUserMedia({ video: vid, audio: false });                // mic refused or missing
+        toast('Recording without sound: microphone access isn’t allowed for this site.', 7000);
+      }
     }
     st.stream = s; st.mic = s.getAudioTracks().length > 0;
     video.srcObject = s; await video.play();
@@ -622,12 +642,20 @@
         cs.getTracks().forEach(t => t.stop());
         const type = rec.mimeType || (chunks[0] && chunks[0].type) || (isSafari ? 'video/mp4' : 'video/webm');
         const blob = new Blob(chunks, { type });
-        dlog(`clip finished: ${blob.size} bytes, ${type}, ${chunks.length} part(s)`);
+        dlog(`clip finished: ${blob.size} bytes, ${type}, ${chunks.length} part(s), mic peak ${(rec._peak || 0).toFixed(3)}${rec._meterOk ? '' : ' (meter not running)'}`);
         if (blob.size > 0) addClip(blob, false, rec._thumb, rec._dur); else recFailed();
+        if (blob.size > 0 && rec._hadAudio && rec._meterOk && rec._peak < 0.004)
+          toast('No sound reached the microphone during that clip. Check nothing is covering the mic, and that no other app is using it.', 9000);
+        else if (blob.size > 0 && !rec._hadAudio && cfg.audioPath !== 'none')
+          toast('That clip was recorded without sound because the microphone wasn’t available. ' + (st.mic ? '' : 'Allow microphone access for this site, then reopen the app.'), 9000);
       };
       rec.onstop = () => { dlog('recorder stopped'); setTimeout(rec._finish, 60); };
       if (isSafari) rec.start(); else rec.start(1000);
       dlog(`recording: ${rec.mimeType || 'default format'}, sound=${cfg.audioPath}, audio ${actx ? actx.state : 'none'}, tracks ${stream.getTracks().map(t => t.kind).join('+')}`);
+      rec._hadAudio = stream.getAudioTracks().length > 0;
+      const mt = st.stream && st.stream.getAudioTracks()[0];
+      dlog(mt ? `mic: ${mt.readyState}${mt.muted ? ', muted by system' : ''}${mt.enabled ? '' : ', disabled'} (${mt.label || 'unnamed'})` : 'mic: none (permission not given?)');
+      st.recPeak = 0; st.recMeterOk = false;
       st.recorder = rec; st.recording = true; st.recStart = performance.now(); st.glitchUntil = st.recStart + 350;
       setTimeout(() => { if (st.recording && st.recorder === rec) rec._thumb = grabThumb(); }, 900);
       $('shutter').classList.add('rec'); $('mPhoto').disabled = true; setChip(); showUpdate();
@@ -641,6 +669,7 @@
     st.counter += dur;
     st.recording = false; st.glitchUntil = performance.now() + 350;
     rec._dur = dur; if (!rec._thumb) rec._thumb = grabThumb();
+    rec._peak = st.recPeak || 0; rec._meterOk = !!st.recMeterOk;
     setTimeout(() => {
       try { if (rec.state !== 'inactive') rec.stop(); } catch (e) { dlog('stop failed: ' + e.name); }
       // some iPhone versions never fire the "stopped" event: don't wait forever
@@ -649,14 +678,12 @@
     $('shutter').classList.remove('rec'); $('mPhoto').disabled = false; setChip(); showUpdate();
   }
   function recFailed() {
-    const next = { fx: 'raw', raw: 'none' }[cfg.audioPath];
-    if (next) {
-      cfg.audioPath = next; saveCfg(); $('audioPath').value = next;
-      dlog('switched sound to ' + next);
-      toast(next === 'raw'
-        ? 'That clip came back empty. Switched to plain microphone sound, which works on more phones. Try recording again.'
-        : 'That clip came back empty again. Switched to recording without sound. Try once more.', 9000);
-    } else toast('Video recording isn’t working in this browser. Open Menu › Recording log and send me what it says.', 9000);
+    // never switch sound off by itself: only step down from tape effect to plain mic
+    if (cfg.audioPath === 'fx') {
+      cfg.audioPath = 'raw'; saveCfg(); $('audioPath').value = 'raw';
+      dlog('switched sound to raw');
+      toast('That clip came back empty. Switched to plain microphone sound, which works on more phones. Try recording again.', 9000);
+    } else toast('That clip came back empty. Open Menu › Recording log, tap Copy log and send it to me.', 9000);
   }
   function takePhoto() {
     const thumb = grabThumb();
@@ -818,7 +845,19 @@
         const secs = Math.floor(st.counter + (st.recording ? (now - st.recStart) / 1000 : 0));
         txt(`${Math.floor(secs / 3600)}:${pad(Math.floor(secs / 60) % 60)}:${pad(secs % 60)}`, 306, 12, undefined, 'right');
         txt('SP', 306, 32, undefined, 'right');
-        if (!st.mic) txt('MIC OFF', 306, 52, '#ffcf5a', 'right');
+        // audio meter, bottom right
+        if (!st.mic) txt('MIC OFF', 306, 211, '#ffcf5a', 'right');
+        else if (cfg.audioPath === 'none') txt('NO SOUND', 306, 211, '#ffcf5a', 'right');
+        else {
+          const lit = Math.round(clamp(Math.sqrt(st.level) * 1.6, 0, 1) * 6);
+          txt('AUD', 254, 211, undefined, 'right');
+          for (let i = 0; i < 6; i++) {
+            const x = 260 + i * 8, h = 6 + i * 2, y = 228 - h;
+            vctx.fillStyle = '#000'; vctx.fillRect(x + 1, y + 1, 5, h);
+            vctx.fillStyle = i < lit ? (i > 4 ? '#ff4a3a' : '#f4f3ec') : 'rgba(244,243,236,.25)';
+            vctx.fillRect(x, y, 5, h);
+          }
+        }
       }
       const bx = 15, by = 38;
       vctx.fillStyle = '#000'; vctx.fillRect(bx + 1, by + 1, 22, 11);
@@ -848,6 +887,11 @@
   function frame(now) {
     const dt = Math.min(0.1, (now - last) / 1000); last = now;
     if (st.zoomDir) { st.zoom = clamp(st.zoom + st.zoomDir * dt * 1.3, 1, 4); st.zoomShowUntil = now + 1500; }
+    if (st.on) {
+      const lv = micLevel();
+      st.level = Math.max(lv, (st.level || 0) * 0.9);
+      if (st.recording) { st.recPeak = Math.max(st.recPeak || 0, lv); if (actx && actx.state === 'running') st.recMeterOk = true; }
+    }
     if (st.on && video.readyState >= 2 && video.videoWidth) {
       gl.bindTexture(gl.TEXTURE_2D, tex);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, video);
