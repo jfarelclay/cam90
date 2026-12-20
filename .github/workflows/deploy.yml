@@ -31,9 +31,10 @@ jobs:
         run: |
           V="$(date -u +%Y%m%d-%H%M%S)-${GITHUB_SHA::7}"
           mkdir _site
-          cp index.html icon.svg manifest.webmanifest *.png _site/
-          sed -i "s/__BUILD__/$V/" _site/index.html
+          cp -r index.html sw.js icon.svg manifest.webmanifest *.png splash _site/
+          sed -i "s/__BUILD__/$V/" _site/index.html _site/sw.js
           grep -q "$V" _site/index.html
+          grep -q "$V" _site/sw.js
           printf '{"version":"%s"}\n' "$V" > _site/version.json
           echo "Published version $V"
 

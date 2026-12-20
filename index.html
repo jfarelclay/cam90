@@ -12,6 +12,17 @@
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
+<!-- iPhone launch screens (portrait), one per screen size -->
+<link rel="apple-touch-startup-image" media="(device-width: 440px) and (device-height: 956px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="splash/1320x2868.png">
+<link rel="apple-touch-startup-image" media="(device-width: 430px) and (device-height: 932px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="splash/1290x2796.png">
+<link rel="apple-touch-startup-image" media="(device-width: 420px) and (device-height: 912px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="splash/1260x2736.png">
+<link rel="apple-touch-startup-image" media="(device-width: 402px) and (device-height: 874px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="splash/1206x2622.png">
+<link rel="apple-touch-startup-image" media="(device-width: 393px) and (device-height: 852px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="splash/1179x2556.png">
+<link rel="apple-touch-startup-image" media="(device-width: 428px) and (device-height: 926px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="splash/1284x2778.png">
+<link rel="apple-touch-startup-image" media="(device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="splash/1170x2532.png">
+<link rel="apple-touch-startup-image" media="(device-width: 375px) and (device-height: 812px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="splash/1125x2436.png">
+<link rel="apple-touch-startup-image" media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="splash/828x1792.png">
+<link rel="apple-touch-startup-image" media="(device-width: 375px) and (device-height: 667px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="splash/750x1334.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:ital,wght@0,500;0,600;0,700;1,700&family=VT323&display=swap" rel="stylesheet">
@@ -23,7 +34,19 @@
     --safeT: env(safe-area-inset-top); --safeB: env(safe-area-inset-bottom);
   }
   * { box-sizing:border-box; min-width:0; -webkit-tap-highlight-color:transparent; }
-  html { touch-action:manipulation; -webkit-text-size-adjust:100%; text-size-adjust:100%; }
+  html { touch-action:manipulation; -webkit-text-size-adjust:100%; text-size-adjust:100%; overscroll-behavior:none; }
+  body { overscroll-behavior:none; }                     /* no rubber-band bounce, no pull-to-refresh */
+  img, svg, canvas { -webkit-user-drag:none; user-select:none; }
+  #tapesBtn img, .tile img, .logo img { pointer-events:none; }   /* no long-press image menu */
+
+  /* in-app launch screen: matches the iPhone launch image, then fades into the app */
+  #splash { position:fixed; inset:0; z-index:100; background:#121214; display:none; flex-direction:column; align-items:center; justify-content:center; gap:16px;
+            transition:opacity .35s ease; }
+  @media (display-mode: standalone) { #splash { display:flex; } }
+  #splash.gone { opacity:0; pointer-events:none; }
+  #splash img { width:112px; height:112px; border-radius:25px; }
+  #splash b { color:#ecebe6; font:italic 700 34px/1 "Chakra Petch", system-ui, sans-serif; letter-spacing:1px; }
+  #splash .stripes i { width:28px; height:5px; }
   html, body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.45 var(--ui); }
   body { overflow-x:clip; -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; }
   body.locked { overflow:hidden; }
@@ -190,6 +213,7 @@
 </style>
 </head>
 <body>
+<div id="splash" aria-hidden="true"><img src="icon.svg" alt=""><b>CAM-90</b><div class="stripes"><i></i><i></i><i></i></div></div>
 <main id="cam">
   <header>
     <div class="logo">
@@ -590,6 +614,21 @@
     location.replace(location.pathname + '?v=' + encodeURIComponent(newVersion));
   };
   setTimeout(checkUpdate, 2500);
+
+  // keep a copy of the app on the device (instant, offline launch); not on a local test copy
+  if ('serviceWorker' in navigator && !APP_VERSION.startsWith('__')) {
+    navigator.serviceWorker.register('sw.js').catch(e => dlog('offline copy not available: ' + e.message));
+  }
+  navigator.storage?.persist?.().catch(() => {});
+
+  // fade the launch screen into the app
+  let splashDone = false;
+  const hideSplash = () => {
+    if (splashDone) return; splashDone = true;
+    setTimeout(() => { const s = $('splash'); if (!s) return; s.classList.add('gone'); setTimeout(() => s.remove(), 400); }, 350);
+  };
+  if (document.readyState === 'complete') hideSplash(); else addEventListener('load', hideSplash);
+  setTimeout(hideSplash, 2500);                          // never let a slow font hold the splash up
   setInterval(() => { if (!document.hidden) checkUpdate(); }, 10 * 60 * 1000);
 
   document.addEventListener('visibilitychange', () => {
