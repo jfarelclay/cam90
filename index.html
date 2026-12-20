@@ -3,122 +3,231 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#1b1b1d">
+<meta name="theme-color" content="#121214">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="CAM-90">
 <title>CAM-90</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:ital,wght@0,500;0,600;0,700;1,700&family=VT323&display=swap" rel="stylesheet">
 <style>
-  :root { --bg:#1b1b1d; --panel:#26262a; --edge:#3a3a40; --text:#e8e6df; --dim:#8d8b85; --red:#e23a2e; }
-  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-  html, body { margin:0; background:var(--bg); color:var(--text); font:14px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; }
-  body { padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
-  #app { max-width: 760px; margin: 0 auto; padding: 12px; }
-  header { display:flex; align-items:baseline; gap:10px; margin: 2px 4px 10px; }
-  header b { font-size:18px; letter-spacing:3px; font-style:italic; }
-  header span { color:var(--dim); font-size:12px; letter-spacing:1px; text-transform:uppercase; }
-  #viewer { position:relative; width:100%; aspect-ratio:4/3; background:#000; border-radius:10px; overflow:hidden;
-            border:6px solid #0c0c0d; box-shadow: 0 0 0 1px var(--edge), 0 10px 30px rgba(0,0,0,.5); }
+  :root {
+    --bg:#121214; --deck:#1f1f24; --deck2:#18181c; --edge:#33333b; --ink:#ecebe6; --dim:#8f8e89;
+    --red:#ff3b2f; --s1:#ff5a36; --s2:#ffb627; --s3:#2ec4b6; --blue:#1730a8;
+    --ui:"Chakra Petch", system-ui, sans-serif; --px:"VT323", "Courier New", monospace;
+  }
+  * { box-sizing:border-box; min-width:0; -webkit-tap-highlight-color:transparent; }
+  html, body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.45 var(--ui); }
+  body { padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); overflow-x:clip; }
+  button { font:inherit; color:inherit; }
+  button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible { outline:2px solid var(--s2); outline-offset:2px; }
+  #app { max-width:720px; margin:0 auto; padding:10px 12px 28px; }
+
+  /* header */
+  header { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:4px 2px 12px; }
+  .logo { display:flex; align-items:center; gap:10px; }
+  .logo img { width:40px; height:40px; border-radius:10px; box-shadow:0 2px 8px rgba(0,0,0,.5); }
+  .word { display:flex; flex-direction:column; line-height:1; }
+  .word b { font-weight:700; font-style:italic; font-size:24px; letter-spacing:.5px; }
+  .stripes { display:flex; gap:3px; margin-top:5px; }
+  .stripes i { display:block; height:4px; width:22px; transform:skewX(-25deg); }
+  .stripes i:nth-child(1){ background:var(--s1);} .stripes i:nth-child(2){ background:var(--s2);} .stripes i:nth-child(3){ background:var(--s3);}
+  #chip { font:22px/1 var(--px); padding:5px 10px 4px; border-radius:6px; background:#000; border:1px solid var(--edge); color:var(--dim); letter-spacing:1px; }
+  #chip.live { color:#9be89b; } #chip.rec { color:#fff; border-color:var(--red); }
+  #chip.rec::before { content:"● "; color:var(--red); }
+
+  /* viewfinder */
+  #vf { position:relative; aspect-ratio:4/3; border-radius:18px; padding:8px; background:linear-gradient(#2a2a30,#111114);
+        box-shadow: inset 0 1px 0 rgba(255,255,255,.08), 0 12px 30px rgba(0,0,0,.55); }
+  #screen { position:relative; width:100%; height:100%; border-radius:11px; overflow:hidden; background:#000; }
   #out { width:100%; height:100%; display:block; }
-  #start { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:10px;
-           background:#1a2fb0; color:#fff; font-family:"Courier New", monospace; font-weight:bold; text-align:center; padding:20px; }
-  #start button { font:bold 20px "Courier New", monospace; letter-spacing:3px; color:#fff; background:transparent;
-                  border:3px solid #fff; padding:12px 26px; cursor:pointer; }
-  #start p { margin:0; font-size:13px; opacity:.85; max-width:420px; }
-  #controls { display:flex; align-items:center; justify-content:space-between; gap:8px; margin:14px 2px; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; }
-  .grp { display:flex; gap:8px; }
-  .btn { min-width:52px; height:52px; border-radius:12px; border:1px solid var(--edge); background:var(--panel); color:var(--text);
-         font:bold 15px system-ui, sans-serif; cursor:pointer; touch-action:none; }
-  .btn:active, .btn.on { background:#34343a; }
-  .btn small { display:block; font-size:9px; color:var(--dim); font-weight:normal; letter-spacing:1px; }
-  #recBtn { width:76px; height:76px; border-radius:50%; border:4px solid #555; background:#2a2a2e; cursor:pointer; display:grid; place-items:center; }
-  #recBtn span { width:46px; height:46px; border-radius:50%; background:var(--red); transition: all .15s; }
-  #recBtn.rec span { width:30px; height:30px; border-radius:6px; }
-  #recBtn:disabled { opacity:.4; }
-  #settings { background:var(--panel); border:1px solid var(--edge); border-radius:12px; padding:14px 16px; margin-bottom:14px; display:grid; gap:12px; }
-  #settings[hidden] { display:none; }
-  .row { display:flex; align-items:center; justify-content:space-between; gap:12px; }
-  .row label { color:var(--dim); }
-  .row input[type=range] { flex:1; max-width:60%; accent-color: var(--red); }
-  select { background:#1e1e22; color:var(--text); border:1px solid var(--edge); border-radius:8px; padding:6px 8px; font:inherit; }
-  input[type=checkbox] { width:20px; height:20px; accent-color: var(--red); }
-  h2 { font-size:12px; letter-spacing:2px; text-transform:uppercase; color:var(--dim); margin:18px 4px 8px; font-weight:600; }
-  #list { display:grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap:10px; }
-  .tape { background:var(--panel); border:1px solid var(--edge); border-radius:10px; overflow:hidden; }
-  .tape video, .tape img { width:100%; aspect-ratio:4/3; display:block; background:#000; object-fit:cover; }
-  .tape .meta { padding:8px 10px; display:flex; align-items:center; justify-content:space-between; gap:8px; font-size:12px; }
-  .tape .meta span { color:var(--dim); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-  .tape .acts { display:flex; gap:6px; flex-shrink:0; }
-  .tape a, .tape button { color:var(--text); background:#34343a; border:0; border-radius:6px; padding:5px 9px; font:inherit; text-decoration:none; cursor:pointer; }
-  #usage { letter-spacing:0; text-transform:none; font-weight:normal; margin-left:6px; }
-  .empty { color:var(--dim); font-size:13px; margin:0 4px; }
+  #power { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px;
+           background:var(--blue); color:#fff; font-family:var(--px); text-align:center; padding:18px; cursor:pointer; border:0; width:100%; }
+  #power[hidden] { display:none; }
+  #power .big { font-size:clamp(30px, 8vw, 46px); line-height:1; letter-spacing:2px; }
+  #power .cta { font-size:clamp(22px, 5.5vw, 30px); animation: blink 1.1s steps(1) infinite; }
+  #power .note { font-size:19px; opacity:.85; max-width:30ch; line-height:1.15; }
+  #power.err .cta { animation:none; border:2px solid #fff; padding:4px 16px 2px; }
+  #power.err .note { max-width:38ch; }
+  @keyframes blink { 50% { opacity:0; } }
+
+  /* control deck */
+  #deck { margin-top:14px; padding:14px; border-radius:18px; background:linear-gradient(var(--deck),var(--deck2));
+          border:1px solid #2a2a31; box-shadow: inset 0 1px 0 rgba(255,255,255,.05);
+          display:grid; grid-template-columns: 1fr auto 1fr; align-items:center; gap:12px;
+          user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; }
+  .rocker { justify-self:start; display:flex; border-radius:14px; overflow:hidden; border:1px solid var(--edge); background:#26262c; }
+  .rocker button { width:58px; height:56px; border:0; background:none; cursor:pointer; touch-action:none; display:flex; flex-direction:column; align-items:center; justify-content:center; }
+  .rocker button + button { border-left:1px solid var(--edge); }
+  .rocker b { font-size:20px; line-height:1; }
+  small { font-size:10px; letter-spacing:.5px; color:var(--dim); font-weight:600; }
+  .rocker button:active, .key:active { background:#34343c; }
+  #recWrap { display:flex; flex-direction:column; align-items:center; gap:6px; }
+  #recBtn { width:84px; height:84px; border-radius:50%; cursor:pointer; padding:0; display:grid; place-items:center;
+            background:radial-gradient(circle at 50% 35%, #5a5a63, #26262b 70%); border:3px solid #0c0c0e; box-shadow:0 4px 14px rgba(0,0,0,.6); }
+  #recBtn span { width:54px; height:54px; border-radius:50%; background:radial-gradient(circle at 40% 35%, #ff7a6e, var(--red) 55%, #b0150c);
+                 box-shadow: inset 0 -3px 6px rgba(0,0,0,.35); transition: all .18s; }
+  #recBtn.rec span { width:34px; height:34px; border-radius:8px; }
+  #recBtn.rec { animation: pulse 1.4s ease-in-out infinite; }
+  @keyframes pulse { 50% { box-shadow:0 0 0 6px rgba(255,59,47,.25), 0 4px 14px rgba(0,0,0,.6); } }
+  .keys { justify-self:end; display:flex; gap:8px; }
+  .key { width:56px; height:56px; border-radius:14px; border:1px solid var(--edge); background:#26262c; cursor:pointer;
+         display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px; padding:0; }
+  .key svg { width:22px; height:22px; fill:none; stroke:var(--ink); stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+  .key.on { background:#34343c; border-color:#55555f; }
+  .sub { grid-column:1 / -1; display:flex; gap:8px; padding-top:12px; border-top:1px solid #2c2c33; }
+  .key.wide { flex:1; width:auto; height:46px; flex-direction:row; gap:8px; font-weight:600; font-size:15px; }
+  .key.wide svg { width:20px; height:20px; }
+
+  /* menu sheet */
+  #sheet { margin-top:12px; padding:6px 16px; border-radius:16px; background:var(--deck); border:1px solid #2a2a31; }
+  #sheet[hidden] { display:none; }
+  .row { display:flex; align-items:center; justify-content:space-between; gap:14px; padding:12px 0; }
+  .row + .row { border-top:1px solid #2c2c33; }
+  .row label { font-weight:600; }
+  .row label small { display:block; font-weight:500; letter-spacing:0; font-size:13px; }
+  input[type=range] { width:46%; accent-color:var(--s2); height:28px; }
+  select { font:600 15px var(--ui); color:var(--ink); background:#2a2a31; border:1px solid var(--edge); border-radius:10px; padding:8px 10px; min-height:40px; }
+  .sw { appearance:none; -webkit-appearance:none; width:50px; height:30px; border-radius:15px; background:#3a3a42; position:relative; cursor:pointer; flex:none; transition:background .2s; margin:0; }
+  .sw::after { content:""; position:absolute; top:3px; left:3px; width:24px; height:24px; border-radius:50%; background:#ddd; transition:transform .2s; }
+  .sw:checked { background:var(--s3); } .sw:checked::after { transform:translateX(20px); background:#fff; }
+
+  /* tape shelf */
+  #shelf { margin-top:22px; }
+  .shelfHead { display:flex; align-items:baseline; justify-content:space-between; gap:10px; margin:0 4px 10px; }
+  .shelfHead h2 { margin:0; font-size:20px; font-style:italic; }
+  #usage { color:var(--dim); font-size:13px; }
+  #empty { color:var(--dim); font-size:15px; margin:0 4px; padding:18px; border:1px dashed #34343b; border-radius:14px; text-align:center; }
+  #list { display:grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 155px), 1fr)); gap:10px; }
+  .tape { border-radius:14px; overflow:hidden; background:var(--deck); border:1px solid #2a2a31; display:flex; flex-direction:column; }
+  .media { position:relative; aspect-ratio:4/3; background:#000; }
+  .media video, .media img { width:100%; height:100%; display:block; object-fit:cover; }
+  .label { padding:9px 10px 0; display:flex; flex-direction:column; gap:1px; }
+  .label b { font-style:italic; font-size:16px; }
+  .label span { color:var(--dim); font-size:13px; }
+  .warn { color:var(--s2); font-size:13px; padding:4px 10px 0; }
+  .acts { display:grid; grid-template-columns: repeat(auto-fit, minmax(0,1fr)); gap:6px; padding:9px 10px 10px; margin-top:auto; }
+  .acts a, .acts button { min-height:40px; padding:0 4px; font-size:13px !important; display:flex; align-items:center; justify-content:center; border-radius:10px; border:1px solid var(--edge);
+                          background:#26262c; color:var(--ink); text-decoration:none; font-weight:600; font-size:14px; cursor:pointer; }
+  .acts .del { color:#ff8a80; }
+  footer { margin-top:22px; text-align:center; color:#5d5c58; font-size:12px; }
+
+  /* phone held sideways: viewfinder left, controls right */
+  @media (orientation:landscape) and (max-height:560px) {
+    #app { max-width:none; display:grid; grid-template-columns: auto minmax(0,1fr); gap:0 14px; align-items:start; padding-top:8px; }
+    header { display:none; }
+    #vf { height:calc(100svh - 18px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); width:auto; }
+    #deck { margin-top:0; grid-template-columns:1fr; justify-items:center; align-self:stretch; align-content:space-evenly; padding:10px; gap:10px; }
+    .sub { padding-top:0; border:0; }
+    .key.wide { flex:none; width:56px; height:56px; font-size:0; gap:0; }
+    .key.wide svg { width:22px; height:22px; }
+    #recBtn { width:76px; height:76px; }
+    .rocker, .keys { justify-self:center; }
+    #sheet, #shelf, footer { grid-column:1 / -1; }
+  }
+  @media (prefers-reduced-motion: reduce) { #power .cta, #recBtn.rec { animation:none; } }
 </style>
 </head>
 <body>
 <div id="app">
-  <header><b>CAM-90</b><span>Hi8 Handycam · beta</span></header>
-
-  <div id="viewer">
-    <canvas id="out" width="640" height="480"></canvas>
-    <div id="start">
-      <button id="startBtn">POWER ON</button>
-      <p id="msg">Needs camera &amp; microphone access.</p>
+  <header>
+    <div class="logo">
+      <img src="icon.svg" alt="">
+      <div class="word"><b>CAM-90</b><div class="stripes"><i></i><i></i><i></i></div></div>
     </div>
-  </div>
+    <div id="chip">OFF</div>
+  </header>
 
-  <div id="controls">
-    <div class="grp">
-      <button class="btn" id="zoomW">W<small>WIDE</small></button>
-      <button class="btn" id="zoomT">T<small>TELE</small></button>
+  <section id="vf">
+    <div id="screen">
+      <canvas id="out" width="640" height="480"></canvas>
+      <button id="power">
+        <span class="big">CAM-90</span>
+        <span class="cta">▶ TAP TO POWER ON</span>
+        <span class="note">Your phone will ask to use the camera and microphone.</span>
+      </button>
     </div>
-    <button id="recBtn" disabled aria-label="Record"><span></span></button>
-    <div class="grp">
-      <button class="btn" id="snapBtn" disabled>◉<small>PHOTO</small></button>
-      <button class="btn" id="flipBtn" disabled>⇄<small>FLIP</small></button>
-      <button class="btn" id="setBtn">⚙<small>MENU</small></button>
-    </div>
-  </div>
+  </section>
 
-  <div id="settings" hidden>
-    <div class="row"><label for="amt">Tape wear</label><input type="range" id="amt" min="0" max="1" step="0.01"></div>
-    <div class="row"><label for="hiss">Audio hiss &amp; hum</label><input type="range" id="hiss" min="0" max="1" step="0.01"></div>
-    <div class="row"><label for="stamp">Date stamp</label><input type="checkbox" id="stamp"></div>
+  <section id="deck">
+    <div class="rocker" role="group" aria-label="Zoom">
+      <button id="zoomW" aria-label="Zoom out"><b>W</b><small>WIDE</small></button>
+      <button id="zoomT" aria-label="Zoom in"><b>T</b><small>TELE</small></button>
+    </div>
+    <div id="recWrap">
+      <button id="recBtn" aria-label="Start or stop recording"><span></span></button>
+      <small>START / STOP</small>
+    </div>
+    <div class="keys">
+      <button class="key" id="snapBtn" aria-label="Take photo">
+        <svg viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7l2-3h4l2 3"/><circle cx="12" cy="13.5" r="3.5"/></svg><small>PHOTO</small></button>
+    </div>
+    <div class="sub">
+      <button class="key wide" id="flipBtn" aria-label="Flip camera">
+        <svg viewBox="0 0 24 24"><path d="M4 9a8 8 0 0 1 14-3l2 2"/><path d="M20 4v4h-4"/><path d="M20 15a8 8 0 0 1-14 3l-2-2"/><path d="M4 20v-4h4"/></svg>Flip camera</button>
+      <button class="key wide" id="setBtn" aria-label="Menu" aria-expanded="false">
+        <svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>Menu</button>
+    </div>
+  </section>
+
+  <section id="sheet" hidden>
+    <div class="row"><label for="amt">Tape wear<small>How worn-out the tape looks</small></label><input type="range" id="amt" min="0" max="1" step="0.01"></div>
+    <div class="row"><label for="hiss">Hiss &amp; hum<small>Background tape noise in the sound</small></label><input type="range" id="hiss" min="0" max="1" step="0.01"></div>
+    <div class="row"><label for="stamp">Date stamp<small>Burned into the corner of the video</small></label><input type="checkbox" class="sw" id="stamp"></div>
     <div class="row"><label for="year">Stamp year</label>
       <select id="year">
-        <option value="">Real year</option>
+        <option value="">This year</option>
         <option>1990</option><option>1991</option><option>1992</option><option>1993</option><option>1994</option>
         <option>1995</option><option>1996</option><option>1997</option><option>1998</option><option>1999</option>
       </select></div>
-    <div class="row"><label for="osd">On-screen display (REC, counter, battery)</label><input type="checkbox" id="osd"></div>
-  </div>
+    <div class="row"><label for="osd">Screen display<small>REC light, tape counter and battery</small></label><input type="checkbox" class="sw" id="osd"></div>
+  </section>
 
-  <h2>Tapes <span id="usage"></span></h2>
-  <p class="empty" id="empty">No recordings yet. Clips stay here on this device until you delete them. Use Save or Share to copy one to your Photos or files.</p>
-  <div id="list"></div>
+  <section id="shelf">
+    <div class="shelfHead"><h2>Tapes</h2><span id="usage"></span></div>
+    <p id="empty">No tapes yet. Clips stay here on this device until you delete them.<br>Use Save or Share to copy one to your Photos or files.</p>
+    <div id="list"></div>
+  </section>
+
+  <footer>CAM-90 · nothing leaves your device</footer>
 </div>
 
 <script>
-(() => {
+{
   const $ = id => document.getElementById(id);
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
   const pad = (n, w = 2) => String(n).padStart(w, '0');
+  const isIOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 
   // ---------- settings ----------
   const defaults = { amt: 0.6, hiss: 0.5, stamp: true, year: '', osd: true };
-  const cfg = Object.assign({}, defaults, JSON.parse(localStorage.getItem('cam90') || '{}'));
-  const saveCfg = () => localStorage.setItem('cam90', JSON.stringify(cfg));
+  let cfg = defaults;
+  try { cfg = Object.assign({}, defaults, JSON.parse(localStorage.getItem('cam90') || '{}')); } catch {}
+  const saveCfg = () => { try { localStorage.setItem('cam90', JSON.stringify(cfg)); } catch {} };
   $('amt').value = cfg.amt; $('hiss').value = cfg.hiss; $('stamp').checked = cfg.stamp; $('year').value = cfg.year; $('osd').checked = cfg.osd;
   $('amt').oninput = e => { cfg.amt = +e.target.value; saveCfg(); };
   $('hiss').oninput = e => { cfg.hiss = +e.target.value; saveCfg(); updateHiss(); };
   $('stamp').onchange = e => { cfg.stamp = e.target.checked; saveCfg(); };
   $('year').onchange = e => { cfg.year = e.target.value; saveCfg(); };
   $('osd').onchange = e => { cfg.osd = e.target.checked; saveCfg(); };
-  $('setBtn').onclick = () => { const s = $('settings'); s.hidden = !s.hidden; $('setBtn').classList.toggle('on', !s.hidden); };
+  $('setBtn').onclick = () => {
+    const s = $('sheet'); s.hidden = !s.hidden;
+    $('setBtn').classList.toggle('on', !s.hidden); $('setBtn').setAttribute('aria-expanded', String(!s.hidden));
+  };
 
   // ---------- canvases ----------
   const out = $('out'), octx = out.getContext('2d');
-  const glc = document.createElement('canvas'); glc.width = 480; glc.height = 360;   // low-res "tape" resolution, upscaled softly
-  const ov = document.createElement('canvas'); ov.width = 320; ov.height = 240;      // OSD drawn tiny, upscaled with nearest-neighbour = chunky pixels
+  const glc = document.createElement('canvas'); glc.width = 480; glc.height = 360;   // low-res "tape" picture, upscaled softly
+  const ov = document.createElement('canvas'); ov.width = 320; ov.height = 240;      // OSD drawn small, upscaled with hard pixels
   const vctx = ov.getContext('2d');
   const video = document.createElement('video');
   video.playsInline = true; video.muted = true; video.setAttribute('playsinline', '');
+  document.fonts?.load('20px VT323').catch(() => {});
 
   // ---------- WebGL VHS shader ----------
   const gl = glc.getContext('webgl', { preserveDrawingBuffer: true });
@@ -135,39 +244,30 @@
       vec2 uv = v_uv; float a = u_amt; float t = u_time;
       float line = floor(uv.y * 240.0);
       float frameN = floor(t * 30.0);
-      // per-line horizontal jitter
       float jit = (rand(vec2(line, frameN)) - 0.5) * 0.0025 * a;
-      // slow rolling tracking band
       float bandY = 1.0 - fract(t * 0.045);
       float band = smoothstep(0.035, 0.0, abs(uv.y - bandY)) * a * a;
       jit += band * (rand(vec2(line, t)) - 0.5) * 0.035;
-      // head-switching noise at bottom of frame
       float hs = step(0.972, uv.y) * a;
       jit += hs * (0.012 + rand(vec2(line, frameN)) * 0.02);
-      // record start/stop glitch
       jit += u_glitch * (rand(vec2(line * 0.37, frameN)) - 0.5) * 0.12;
       vec2 suv = vec2(uv.x + jit, uv.y);
       vec2 px = vec2(1.0 / u_res.x, 0.0);
-      // luma: soft, with VHS-style edge "ringing"
       float Y = toYIQ(samp(suv - px)).x * 0.25 + toYIQ(samp(suv)).x * 0.5 + toYIQ(samp(suv + px)).x * 0.25;
       float Yfar = (toYIQ(samp(suv - px*3.0)).x + toYIQ(samp(suv + px*3.0)).x) * 0.5;
       Y += (Y - Yfar) * 0.7 * a;
-      // chroma: low bandwidth, smeared and shifted right
       vec2 IQ = vec2(0.0);
       float stp = 1.0 + 2.5 * a; float shift = 4.0 * a;
       for (int i = -4; i <= 4; i++) { IQ += toYIQ(samp(suv + px * (float(i) * stp - shift))).yz; }
       IQ /= 9.0;
-      IQ *= 1.0 + 0.15 * a;                                  // slightly hot colour
+      IQ *= 1.0 + 0.15 * a;
       vec3 col = toRGB(vec3(Y, IQ));
-      // warm cast + lifted blacks + soft highlights
       col = mix(col, col * vec3(1.05, 1.0, 0.9) + vec3(0.03, 0.02, 0.0), a);
       col = mix(col, col * 0.9 + 0.045, a);
-      // noise
       float n = rand(uv * u_res + fract(t) * 100.0) - 0.5;
       col += n * (0.06 * a + 0.35 * u_glitch);
       col += band * (rand(vec2(uv.x * 80.0, line + t)) - 0.4) * 0.25;
       col = mix(col, vec3(rand(vec2(uv.x * 200.0, line + frameN))), hs * 0.35);
-      // scanlines + vignette
       col *= mix(1.0, 0.86 + 0.14 * mod(floor(gl_FragCoord.y), 2.0), a);
       vec2 vc = uv - 0.5; col *= 1.0 - dot(vc, vc) * 0.55 * a;
       gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
@@ -189,9 +289,15 @@
 
   // ---------- state ----------
   const st = { stream: null, facing: 'environment', zoom: 1, zoomDir: 0, zoomShowUntil: 0, recording: false, recStart: 0,
-               counter: 0, glitchUntil: 0, tapeNo: 0, recorder: null, chunks: [], on: false };
+               counter: 0, glitchUntil: 0, tapeNo: 0, recorder: null, chunks: [], on: false, starting: false, mic: false };
 
-  // ---------- audio (band-limited, saturated, with hiss + hum) ----------
+  function setChip() {
+    const c = $('chip');
+    c.className = st.recording ? 'rec' : st.on ? 'live' : '';
+    c.textContent = st.recording ? 'REC' : st.on ? 'STBY' : 'OFF';
+  }
+
+  // ---------- audio: band-limited, saturated, with hiss + hum ----------
   let actx, dest, inNode, hissGain, humGain, srcNode;
   function setupAudio(stream) {
     if (!actx) {
@@ -205,57 +311,97 @@
       const g = actx.createGain(); g.gain.value = 1.1;
       hp.connect(lp); lp.connect(shaper); shaper.connect(g); g.connect(dest);
       inNode = hp;
-      // tape hiss
       const buf = actx.createBuffer(1, actx.sampleRate * 2, actx.sampleRate), d = buf.getChannelData(0);
       for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
       const noise = actx.createBufferSource(); noise.buffer = buf; noise.loop = true;
       const nhp = actx.createBiquadFilter(); nhp.type = 'highpass'; nhp.frequency.value = 1800;
       hissGain = actx.createGain(); noise.connect(nhp); nhp.connect(hissGain); hissGain.connect(dest); noise.start();
-      // mains hum
       const hum = actx.createOscillator(); hum.frequency.value = 60; humGain = actx.createGain();
       hum.connect(humGain); humGain.connect(dest); hum.start();
       updateHiss();
     }
     if (srcNode) srcNode.disconnect();
+    srcNode = null;
     if (stream.getAudioTracks().length) { srcNode = actx.createMediaStreamSource(stream); srcNode.connect(inNode); }
   }
   function updateHiss() { if (hissGain) { hissGain.gain.value = 0.018 * cfg.hiss; humGain.gain.value = 0.004 * cfg.hiss; } }
 
-  // ---------- camera ----------
+  // ---------- camera + permission ----------
   async function startCamera() {
     if (st.stream) st.stream.getTracks().forEach(t => t.stop());
-    const constraints = { video: { facingMode: st.facing, width: { ideal: 1280 }, height: { ideal: 720 } },
-                          audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: true } };
+    const vid = { facingMode: st.facing, width: { ideal: 1280 }, height: { ideal: 720 } };
     let s;
-    try { s = await navigator.mediaDevices.getUserMedia(constraints); }
-    catch (e) { s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: st.facing }, audio: false }); }
-    st.stream = s; video.srcObject = s; await video.play();
+    try {
+      s = await navigator.mediaDevices.getUserMedia({ video: vid, audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: true } });
+    } catch (e) {
+      // mic refused or missing: carry on with camera only
+      s = await navigator.mediaDevices.getUserMedia({ video: vid, audio: false });
+    }
+    st.stream = s; st.mic = s.getAudioTracks().length > 0;
+    video.srcObject = s; await video.play();
     setupAudio(s);
   }
 
-  $('startBtn').onclick = async () => {
-    $('msg').textContent = 'Starting…';
-    try {
-      if (!navigator.mediaDevices?.getUserMedia) throw new Error('This page needs HTTPS (or localhost) for camera access.');
-      await startCamera();
-      if (actx.state === 'suspended') await actx.resume();
-      $('start').style.display = 'none';
-      ['recBtn', 'snapBtn', 'flipBtn'].forEach(id => $(id).disabled = false);
-      st.on = true; st.glitchUntil = performance.now() + 500;
-      try { await navigator.wakeLock?.request('screen'); } catch {}
-    } catch (e) { $('msg').textContent = 'Could not start camera: ' + e.message; }
-  };
+  function showPower(kind, msg) {
+    const p = $('power');
+    p.hidden = false; p.classList.toggle('err', kind === 'err');
+    p.querySelector('.cta').textContent = kind === 'err' ? 'TRY AGAIN' : kind === 'wait' ? 'STARTING…' : '▶ TAP TO POWER ON';
+    p.querySelector('.note').textContent = msg || 'Your phone will ask to use the camera and microphone.';
+  }
+  function explain(e) {
+    const n = e && e.name;
+    if (n === 'NoAPI') return 'This browser can’t use the camera here. If you opened the link inside another app, open it in ' + (isIOS ? 'Safari' : 'Chrome') + ' instead.';
+    if (n === 'NotAllowedError' || n === 'SecurityError') return isIOS
+      ? 'Camera access is blocked. In Safari, tap aA in the address bar › Website Settings › Camera › Allow. From the Home Screen app: Settings › Apps › Safari › Camera › Allow.'
+      : 'Camera access is blocked. Tap the icon left of the web address › Permissions › Camera › Allow.';
+    if (n === 'NotFoundError' || n === 'OverconstrainedError') return 'No camera was found on this device.';
+    if (n === 'NotReadableError' || n === 'AbortError') return 'The camera is busy in another app. Close that app and try again.';
+    return 'The camera didn’t start (' + (e && (e.message || n) || 'unknown error') + ').';
+  }
 
-  $('flipBtn').onclick = async () => {
+  async function powerOn() {
+    if (st.on || st.starting) return;
+    st.starting = true; showPower('wait', 'Waiting for camera permission…');
+    try {
+      if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) throw Object.assign(new Error('no camera API'), { name: 'NoAPI' });
+      await startCamera();
+      try { if (actx.state !== 'running') await actx.resume(); } catch {}
+      $('power').hidden = true;
+      st.on = true; st.glitchUntil = performance.now() + 500; setChip();
+      try { await navigator.wakeLock?.request('screen'); } catch {}
+    } catch (e) {
+      showPower('err', explain(e));
+    } finally { st.starting = false; }
+  }
+  $('power').onclick = powerOn;
+
+  // If permission was granted on an earlier visit, switch on straight away.
+  navigator.permissions?.query({ name: 'camera' }).then(p => { if (p.state === 'granted') powerOn(); }).catch(() => {});
+
+  // Phones stop the camera when the app goes to the background: finish the clip, then reconnect on return.
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) { if (st.recording) stopRec(); return; }
+    if (st.on && (!st.stream || st.stream.getVideoTracks().every(t => t.readyState === 'ended'))) {
+      startCamera().catch(e => { st.on = false; setChip(); showPower('err', explain(e)); });
+    }
+  });
+
+  // any control used while off asks for the camera first
+  const needsOn = fn => (...a) => st.on ? fn(...a) : powerOn();
+
+  $('flipBtn').onclick = needsOn(async () => {
     st.facing = st.facing === 'environment' ? 'user' : 'environment';
     st.glitchUntil = performance.now() + 400;
-    try { await startCamera(); } catch (e) { alert('Flip failed: ' + e.message); }
-  };
+    try { await startCamera(); } catch (e) { st.facing = st.facing === 'environment' ? 'user' : 'environment'; startCamera().catch(() => {}); }
+  });
 
-  // hold-to-zoom rocker
   [['zoomW', -1], ['zoomT', 1]].forEach(([id, dir]) => {
     const b = $(id);
-    b.addEventListener('pointerdown', e => { e.preventDefault(); st.zoomDir = dir; b.setPointerCapture(e.pointerId); });
+    b.addEventListener('pointerdown', e => {
+      e.preventDefault();
+      if (!st.on) { powerOn(); return; }
+      st.zoomDir = dir; b.setPointerCapture(e.pointerId);
+    });
     ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(ev => b.addEventListener(ev, () => { if (st.zoomDir === dir) st.zoomDir = 0; }));
     b.addEventListener('contextmenu', e => e.preventDefault());
   });
@@ -267,30 +413,29 @@
     return list.find(m => window.MediaRecorder?.isTypeSupported?.(m)) || '';
   }
   function startRec() {
-    if (!canvasStream || !window.MediaRecorder) { alert('Recording is not supported in this browser.'); return; }
+    if (!canvasStream || !window.MediaRecorder) { showPower('err', 'This browser can’t record video. Try the latest Safari or Chrome.'); return; }
+    try { if (actx && actx.state !== 'running') actx.resume(); } catch {}
     const tracks = [...canvasStream.getVideoTracks(), ...(dest ? dest.stream.getAudioTracks() : [])];
     const mime = pickMime();
     const rec = new MediaRecorder(new MediaStream(tracks), Object.assign({ videoBitsPerSecond: 3_000_000 }, mime ? { mimeType: mime } : {}));
-    st.chunks = [];
-    rec.ondataavailable = e => { if (e.data && e.data.size) st.chunks.push(e.data); };
-    rec.onstop = () => addClip(new Blob(st.chunks, { type: rec.mimeType || mime || 'video/webm' }));
+    const chunks = [];
+    rec.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
+    rec.onstop = () => addClip(new Blob(chunks, { type: rec.mimeType || mime || 'video/webm' }));
     rec.start(1000);
     st.recorder = rec; st.recording = true; st.recStart = performance.now(); st.glitchUntil = st.recStart + 350;
-    $('recBtn').classList.add('rec');
+    $('recBtn').classList.add('rec'); setChip();
   }
   function stopRec() {
     st.counter += (performance.now() - st.recStart) / 1000;
     st.recording = false; st.glitchUntil = performance.now() + 350;
-    // let the glitch get into the clip, then stop
-    setTimeout(() => st.recorder && st.recorder.state !== 'inactive' && st.recorder.stop(), 300);
-    $('recBtn').classList.remove('rec');
+    const rec = st.recorder;
+    setTimeout(() => rec && rec.state !== 'inactive' && rec.stop(), document.hidden ? 0 : 300);   // let the stop-glitch land in the clip
+    $('recBtn').classList.remove('rec'); setChip();
   }
-  $('recBtn').onclick = () => st.recording ? stopRec() : startRec();
+  $('recBtn').onclick = needsOn(() => st.recording ? stopRec() : startRec());
+  $('snapBtn').onclick = needsOn(() => { st.glitchUntil = performance.now() + 120; out.toBlob(b => b && addClip(b, true), 'image/jpeg', 0.92); });
 
-  $('snapBtn').onclick = () => out.toBlob(b => addClip(b, true), 'image/jpeg', 0.92);
-
-  function stamp() { const d = new Date(); return `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}_${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`; }
-  // ---------- on-device clip storage (IndexedDB) ----------
+  // ---------- on-device storage (IndexedDB) ----------
   const DB = (() => {
     let dbp;
     const open = () => dbp ||= new Promise((res, rej) => {
@@ -310,33 +455,52 @@
   const sizes = new Map();
   function updateUsage() {
     const n = sizes.size, mb = [...sizes.values()].reduce((a, b) => a + b, 0) / 1048576;
-    $('usage').textContent = n ? `${n} item${n > 1 ? 's' : ''} · ${mb < 10 ? mb.toFixed(1) : Math.round(mb)} MB on this device` : '';
-    $('empty').style.display = n ? 'none' : '';
+    $('usage').textContent = n ? `${n} item${n > 1 ? 's' : ''} · ${mb < 10 ? mb.toFixed(1) : Math.round(mb)} MB` : '';
+    $('empty').hidden = n > 0;
   }
-  // remember tape number + tape counter between visits
   try { Object.assign(st, JSON.parse(localStorage.getItem('cam90tape') || '{}')); } catch {}
   const saveTape = () => { try { localStorage.setItem('cam90tape', JSON.stringify({ tapeNo: st.tapeNo, counter: st.counter })); } catch {} };
 
+  function stamp(d = new Date()) { return `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}_${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`; }
   async function addClip(blob, isPhoto = false) {
     const ext = isPhoto ? 'jpg' : (blob.type.includes('mp4') ? 'mp4' : 'webm');
-    const name = isPhoto ? `CAM90_PHOTO_${stamp()}.${ext}` : `CAM90_TAPE${pad(++st.tapeNo, 3)}_${stamp()}.${ext}`;
+    const no = isPhoto ? 0 : ++st.tapeNo;
+    const name = isPhoto ? `CAM90_PHOTO_${stamp()}.${ext}` : `CAM90_TAPE${pad(no, 3)}_${stamp()}.${ext}`;
     saveTape();
     const clip = { id: Date.now() + '-' + Math.random().toString(36).slice(2, 7), name, isPhoto, created: Date.now(), blob };
     let stored = true;
-    try { await DB.put(clip); navigator.storage?.persist?.().catch(() => {}); } catch (e) { stored = false; }
+    try { await DB.put(clip); navigator.storage?.persist?.().catch(() => {}); } catch { stored = false; }
     renderClip(clip, stored);
   }
 
+  const fmtDur = s => `${Math.floor(s / 60)}:${pad(Math.floor(s % 60))}`;
   function renderClip(clip, stored = true) {
-    const { blob, name, isPhoto, id } = clip;
+    const { blob, name, isPhoto, id, created } = clip;
     sizes.set(id, blob.size); updateUsage();
     const url = URL.createObjectURL(blob);
-    const el = document.createElement('div'); el.className = 'tape';
+    const el = document.createElement('article'); el.className = 'tape';
+
+    const box = document.createElement('div'); box.className = 'media';
     const media = document.createElement(isPhoto ? 'img' : 'video');
-    media.src = url; if (!isPhoto) { media.controls = true; media.playsInline = true; media.preload = 'metadata'; }
-    const meta = document.createElement('div'); meta.className = 'meta';
-    const label = document.createElement('span'); label.textContent = stored ? name : '⚠ Not kept (storage full): save it now';
-    label.title = name;
+    media.src = url; media.alt = '';
+    if (!isPhoto) {
+      media.controls = true; media.playsInline = true; media.preload = 'auto';
+      // show a frame from just into the clip rather than the (often black) first frame
+      media.addEventListener('loadedmetadata', () => {
+        if (isFinite(media.duration)) { when.textContent += ' · ' + fmtDur(media.duration); try { media.currentTime = Math.min(0.5, media.duration / 2); } catch {} }
+      }, { once: true });
+    }
+    box.append(media);
+
+    const label = document.createElement('div'); label.className = 'label';
+    const title = document.createElement('b'); const m = name.match(/TAPE(\d+)/);
+    title.textContent = isPhoto ? 'Photo' : `Tape ${m ? m[1] : ''}`;
+    const when = document.createElement('span');
+    when.textContent = new Date(created).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+    label.append(title, when);
+    el.append(box, label);
+    if (!stored) { const w = document.createElement('div'); w.className = 'warn'; w.textContent = 'Not kept: storage is full. Save it now.'; el.append(w); }
+
     const acts = document.createElement('div'); acts.className = 'acts';
     const a = document.createElement('a'); a.href = url; a.download = name; a.textContent = 'Save';
     acts.append(a);
@@ -346,62 +510,60 @@
       sb.onclick = () => navigator.share({ files: [file] }).catch(() => {});
       acts.append(sb);
     }
-    const del = document.createElement('button'); del.textContent = '✕'; del.title = 'Delete';
+    const del = document.createElement('button'); del.textContent = 'Delete'; del.className = 'del';
     del.onclick = async () => {
-      if (!confirm(`Delete ${name} from this app? This can't be undone. (Copies you already saved to Photos or Files are not affected.)`)) return;
+      if (!confirm(`Delete ${title.textContent} from CAM-90? This can't be undone. Copies already saved to Photos or Files aren't affected.`)) return;
       try { await DB.del(id); } catch {}
       URL.revokeObjectURL(url); el.remove(); sizes.delete(id); updateUsage();
     };
     acts.append(del);
-    meta.append(label, acts); el.append(media, meta);
+    el.append(acts);
     $('list').prepend(el);
   }
 
-  // load saved clips, oldest first so the newest ends up on top
   DB.all().then(list => list.sort((a, b) => a.created - b.created).forEach(c => renderClip(c)))
-    .catch(() => { $('empty').textContent = 'This browser is not letting the app store clips, so save each one as soon as you record it.'; });
+    .catch(() => { $('empty').textContent = 'This browser won’t let CAM-90 keep clips, so save each one right after you record it.'; });
 
-  // ---------- OSD ----------
+  // ---------- on-screen display ----------
   const MONTHS = ['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
-  function txt(s, x, y, color = '#f2f1ea', align = 'left') {
+  function txt(s, x, y, color = '#f4f3ec', align = 'left') {
     vctx.textAlign = align; vctx.fillStyle = 'rgba(0,0,0,.85)'; vctx.fillText(s, x + 1, y + 1);
     vctx.fillStyle = color; vctx.fillText(s, x, y);
   }
   function drawOSD(now) {
     vctx.clearRect(0, 0, 320, 240);
-    vctx.font = 'bold 15px "Courier New", Courier, monospace'; vctx.textBaseline = 'top';
+    vctx.font = '22px VT323, "Courier New", monospace'; vctx.textBaseline = 'top';
     if (cfg.osd) {
       const blink = Math.floor(now / 550) % 2 === 0;
       if (st.recording) {
-        if (blink) { vctx.fillStyle = '#000'; vctx.beginPath(); vctx.arc(23, 22, 5.5, 0, 7); vctx.fill();
-                     vctx.fillStyle = '#ff2a1a'; vctx.beginPath(); vctx.arc(22, 21, 5.5, 0, 7); vctx.fill(); }
-        txt('REC', 32, 14);
-      } else txt('STBY', 16, 14);
+        if (blink) { vctx.fillStyle = '#000'; vctx.beginPath(); vctx.arc(23, 23, 5.5, 0, 7); vctx.fill();
+                     vctx.fillStyle = '#ff2a1a'; vctx.beginPath(); vctx.arc(22, 22, 5.5, 0, 7); vctx.fill(); }
+        txt('REC', 32, 12);
+      } else txt('STBY', 14, 12);
       const secs = Math.floor(st.counter + (st.recording ? (now - st.recStart) / 1000 : 0));
-      txt(`${Math.floor(secs / 3600)}:${pad(Math.floor(secs / 60) % 60)}:${pad(secs % 60)}`, 304, 14, undefined, 'right');
-      txt('SP', 304, 32, undefined, 'right');
-      // battery
-      const bx = 16, by = 36;
+      txt(`${Math.floor(secs / 3600)}:${pad(Math.floor(secs / 60) % 60)}:${pad(secs % 60)}`, 306, 12, undefined, 'right');
+      txt('SP', 306, 32, undefined, 'right');
+      if (!st.mic) txt('MIC OFF', 306, 52, '#ffcf5a', 'right');
+      const bx = 15, by = 38;
       vctx.fillStyle = '#000'; vctx.fillRect(bx + 1, by + 1, 22, 11);
-      vctx.fillStyle = '#f2f1ea'; vctx.fillRect(bx, by, 22, 11); vctx.fillRect(bx + 22, by + 3, 3, 5);
+      vctx.fillStyle = '#f4f3ec'; vctx.fillRect(bx, by, 22, 11); vctx.fillRect(bx + 22, by + 3, 3, 5);
       vctx.fillStyle = '#111'; vctx.fillRect(bx + 2, by + 2, 18, 7);
-      vctx.fillStyle = '#f2f1ea'; for (let i = 0; i < 3; i++) vctx.fillRect(bx + 3 + i * 6, by + 3, 4, 5);
+      vctx.fillStyle = '#f4f3ec'; for (let i = 0; i < 3; i++) vctx.fillRect(bx + 3 + i * 6, by + 3, 4, 5);
     }
     if (now < st.zoomShowUntil) {
-      const x0 = 118, x1 = 202, y = 48;
-      txt('W', x0 - 14, y - 6); txt('T', x1 + 4, y - 6);
+      const x0 = 118, x1 = 202, y = 52;
+      txt('W', x0 - 14, y - 9); txt('T', x1 + 5, y - 9);
       vctx.fillStyle = '#000'; vctx.fillRect(x0 + 1, y + 1, x1 - x0, 3);
-      vctx.fillStyle = '#f2f1ea'; vctx.fillRect(x0, y, x1 - x0, 3);
+      vctx.fillStyle = '#f4f3ec'; vctx.fillRect(x0, y, x1 - x0, 3);
       const mx = x0 + (st.zoom - 1) / 3 * (x1 - x0);
       vctx.fillStyle = '#000'; vctx.fillRect(mx - 1, y - 4, 4, 11);
-      vctx.fillStyle = '#f2f1ea'; vctx.fillRect(mx - 2, y - 5, 4, 11);
-      txt(`${st.zoom.toFixed(1)}x`, 160, y + 10, undefined, 'center');
+      vctx.fillStyle = '#f4f3ec'; vctx.fillRect(mx - 2, y - 5, 4, 11);
+      txt(`${st.zoom.toFixed(1)}x`, 160, y + 8, undefined, 'center');
     }
     if (cfg.stamp) {
       const d = new Date(); const h = d.getHours();
-      const year = cfg.year || d.getFullYear();
-      txt(`${h < 12 ? 'AM' : 'PM'} ${h % 12 || 12}:${pad(d.getMinutes())}`, 16, 196);
-      txt(`${MONTHS[d.getMonth()]}.${d.getDate()} ${year}`, 16, 214);
+      txt(`${h < 12 ? 'AM' : 'PM'} ${h % 12 || 12}:${pad(d.getMinutes())}`, 14, 192);
+      txt(`${MONTHS[d.getMonth()]}.${d.getDate()} ${cfg.year || d.getFullYear()}`, 14, 211);
     }
   }
 
@@ -413,7 +575,6 @@
     if (st.on && video.readyState >= 2 && video.videoWidth) {
       gl.bindTexture(gl.TEXTURE_2D, tex);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, video);
-      // centre-crop to 4:3, then apply digital zoom
       const va = video.videoWidth / video.videoHeight, ta = 4 / 3;
       let sx = 1, sy = 1; if (va > ta) sx = ta / va; else sy = va / ta;
       sx /= st.zoom; sy /= st.zoom;
@@ -432,7 +593,7 @@
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);
-})();
+}
 </script>
 </body>
 </html>
