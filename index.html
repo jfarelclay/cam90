@@ -47,6 +47,7 @@
   .tape .meta span { color:var(--dim); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .tape .acts { display:flex; gap:6px; flex-shrink:0; }
   .tape a, .tape button { color:var(--text); background:#34343a; border:0; border-radius:6px; padding:5px 9px; font:inherit; text-decoration:none; cursor:pointer; }
+  #usage { letter-spacing:0; text-transform:none; font-weight:normal; margin-left:6px; }
   .empty { color:var(--dim); font-size:13px; margin:0 4px; }
 </style>
 </head>
@@ -88,8 +89,8 @@
     <div class="row"><label for="osd">On-screen display (REC, counter, battery)</label><input type="checkbox" id="osd"></div>
   </div>
 
-  <h2>Tapes</h2>
-  <p class="empty" id="empty">No recordings yet. Clips live here until you close the page, so save the ones you want to keep.</p>
+  <h2>Tapes <span id="usage"></span></h2>
+  <p class="empty" id="empty">No recordings yet. Clips stay here on this device until you delete them. Use Save or Share to copy one to your Photos or files.</p>
   <div id="list"></div>
 </div>
 
@@ -289,16 +290,53 @@
   $('snapBtn').onclick = () => out.toBlob(b => addClip(b, true), 'image/jpeg', 0.92);
 
   function stamp() { const d = new Date(); return `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}_${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`; }
-  function addClip(blob, isPhoto = false) {
-    $('empty').style.display = 'none';
+  // ---------- on-device clip storage (IndexedDB) ----------
+  const DB = (() => {
+    let dbp;
+    const open = () => dbp ||= new Promise((res, rej) => {
+      const r = indexedDB.open('cam90', 1);
+      r.onupgradeneeded = () => r.result.createObjectStore('clips', { keyPath: 'id' });
+      r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+    });
+    const run = async (mode, fn) => {
+      const db = await open();
+      return new Promise((res, rej) => {
+        const t = db.transaction('clips', mode), req = fn(t.objectStore('clips'));
+        t.oncomplete = () => res(req && req.result); t.onerror = () => rej(t.error); t.onabort = () => rej(t.error);
+      });
+    };
+    return { put: c => run('readwrite', s => s.put(c)), del: id => run('readwrite', s => s.delete(id)), all: () => run('readonly', s => s.getAll()) };
+  })();
+  const sizes = new Map();
+  function updateUsage() {
+    const n = sizes.size, mb = [...sizes.values()].reduce((a, b) => a + b, 0) / 1048576;
+    $('usage').textContent = n ? `${n} item${n > 1 ? 's' : ''} · ${mb < 10 ? mb.toFixed(1) : Math.round(mb)} MB on this device` : '';
+    $('empty').style.display = n ? 'none' : '';
+  }
+  // remember tape number + tape counter between visits
+  try { Object.assign(st, JSON.parse(localStorage.getItem('cam90tape') || '{}')); } catch {}
+  const saveTape = () => { try { localStorage.setItem('cam90tape', JSON.stringify({ tapeNo: st.tapeNo, counter: st.counter })); } catch {} };
+
+  async function addClip(blob, isPhoto = false) {
     const ext = isPhoto ? 'jpg' : (blob.type.includes('mp4') ? 'mp4' : 'webm');
     const name = isPhoto ? `CAM90_PHOTO_${stamp()}.${ext}` : `CAM90_TAPE${pad(++st.tapeNo, 3)}_${stamp()}.${ext}`;
+    saveTape();
+    const clip = { id: Date.now() + '-' + Math.random().toString(36).slice(2, 7), name, isPhoto, created: Date.now(), blob };
+    let stored = true;
+    try { await DB.put(clip); navigator.storage?.persist?.().catch(() => {}); } catch (e) { stored = false; }
+    renderClip(clip, stored);
+  }
+
+  function renderClip(clip, stored = true) {
+    const { blob, name, isPhoto, id } = clip;
+    sizes.set(id, blob.size); updateUsage();
     const url = URL.createObjectURL(blob);
     const el = document.createElement('div'); el.className = 'tape';
     const media = document.createElement(isPhoto ? 'img' : 'video');
     media.src = url; if (!isPhoto) { media.controls = true; media.playsInline = true; media.preload = 'metadata'; }
     const meta = document.createElement('div'); meta.className = 'meta';
-    const label = document.createElement('span'); label.textContent = name;
+    const label = document.createElement('span'); label.textContent = stored ? name : '⚠ Not kept (storage full): save it now';
+    label.title = name;
     const acts = document.createElement('div'); acts.className = 'acts';
     const a = document.createElement('a'); a.href = url; a.download = name; a.textContent = 'Save';
     acts.append(a);
@@ -308,12 +346,20 @@
       sb.onclick = () => navigator.share({ files: [file] }).catch(() => {});
       acts.append(sb);
     }
-    const del = document.createElement('button'); del.textContent = '✕'; del.title = 'Remove';
-    del.onclick = () => { URL.revokeObjectURL(url); el.remove(); if (!$('list').children.length) $('empty').style.display = ''; };
+    const del = document.createElement('button'); del.textContent = '✕'; del.title = 'Delete';
+    del.onclick = async () => {
+      if (!confirm(`Delete ${name} from this app? This can't be undone. (Copies you already saved to Photos or Files are not affected.)`)) return;
+      try { await DB.del(id); } catch {}
+      URL.revokeObjectURL(url); el.remove(); sizes.delete(id); updateUsage();
+    };
     acts.append(del);
     meta.append(label, acts); el.append(media, meta);
     $('list').prepend(el);
   }
+
+  // load saved clips, oldest first so the newest ends up on top
+  DB.all().then(list => list.sort((a, b) => a.created - b.created).forEach(c => renderClip(c)))
+    .catch(() => { $('empty').textContent = 'This browser is not letting the app store clips, so save each one as soon as you record it.'; });
 
   // ---------- OSD ----------
   const MONTHS = ['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
